@@ -41,3 +41,21 @@ test('a signed-out member signs in with email and password and reaches their pot
   ).toBeVisible()
   await capture(page, info, 'profile')
 })
+
+test('a wrong password is rejected and the member stays signed out', async ({
+  page
+}, info) => {
+  const email = process.env.E2E_USERNAME
+  if (!email) throw new Error('E2E credentials are not set.')
+
+  await page.goto('/auth/sign-in')
+  await expect(page.locator('#email')).toBeVisible()
+
+  await page.locator('#email').fill(email)
+  await page.locator('#password').fill('not-the-password-' + Date.now())
+  await page.getByRole('button', { name: 'Sign In', exact: true }).click()
+
+  await expect(page.getByRole('alert').first()).toBeVisible()
+  await expect(page).toHaveURL(/\/auth\/sign-in/)
+  await capture(page, info, 'sign-in-rejected')
+})
