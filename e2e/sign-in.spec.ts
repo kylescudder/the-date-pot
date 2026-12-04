@@ -59,3 +59,33 @@ test('a wrong password is rejected and the member stays signed out', async ({
   await expect(page).toHaveURL(/\/auth\/sign-in/)
   await capture(page, info, 'sign-in-rejected')
 })
+
+test('an address that is no longer allowed cannot sign in, even with the right password', async ({
+  page,
+  context
+}, info) => {
+  const email = process.env.E2E_OUTSIDER_USERNAME
+  const password = process.env.E2E_OUTSIDER_PASSWORD
+  if (!email || !password) throw new Error('E2E credentials are not set.')
+
+  await page.goto('/auth/sign-in?redirectTo=%2Fbeers')
+  await expect(page.locator('#email')).toBeVisible()
+  await page.locator('#email').fill(email)
+  await page.locator('#password').fill(password)
+  await page.getByRole('button', { name: 'Sign In', exact: true }).click()
+
+  await expect(
+    page.getByText('This account does not have access.')
+  ).toBeVisible()
+  await expect(page).toHaveURL(/\/auth\/sign-in/)
+  expect(
+    (await context.cookies()).some((c) => c.name.includes('session_token'))
+  ).toBe(false)
+  await capture(page, info, 'former-member-refused')
+
+  // The protected route still sends them back to sign-in.
+  await page.goto('/beers')
+  await page.waitForURL(/\/auth\/sign-in/)
+  await expect(page.getByRole('link', { name: 'Beer' })).toHaveCount(0)
+  expect((await page.request.get('/api/trpc/users.me')).status()).toBe(401)
+})

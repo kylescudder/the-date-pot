@@ -7,6 +7,7 @@ import {
 } from 'better-auth/api'
 import { emailOTP, magicLink } from 'better-auth/plugins'
 import { drizzleAdapter } from '@better-auth/drizzle-adapter'
+import { eq } from 'drizzle-orm'
 import { passkey } from '@better-auth/passkey'
 import { z } from 'zod'
 import type { Orm } from './db'
@@ -389,6 +390,27 @@ export function createDatePotAuth(
               typeof user.name === 'string'
             )
               await syncAppUserName(database, user.id, user.name)
+          }
+        }
+      },
+      // Every sign-in method (password, passkey, email code, magic link) ends
+      // here, so an unverified address, or one removed from a configured
+      // allowlist, cannot start a session even with a valid password or
+      // passkey. Same rule as server authorization; open sign-up still works.
+      session: {
+        create: {
+          before: async (session) => {
+            const [user] = await database
+              .select({
+                email: schema.authUser.email,
+                emailVerified: schema.authUser.emailVerified
+              })
+              .from(schema.authUser)
+              .where(eq(schema.authUser.id, session.userId))
+            if (!isVerifiedMember(user, settings.allowedEmails))
+              throw new APIError('FORBIDDEN', {
+                message: 'This account does not have access.'
+              })
           }
         }
       }

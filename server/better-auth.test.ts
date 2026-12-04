@@ -4,9 +4,11 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test'
 import { createHash, createHmac, randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
+import { hashPassword } from 'better-auth/crypto'
 import postgres from 'postgres'
 import sharp from 'sharp'
 import { database, migrate, orm, type Database } from '../src/server/db'
+import { authAccount, authUser } from '../src/server/db/auth-schema'
 import { createDatePotAuth } from '../src/server/auth-factory'
 import { createAuthRouteHandler } from '../src/server/auth-route'
 import { betterAuthIdentity, resolveAppUser } from '../src/server/app-user'
@@ -430,6 +432,140 @@ test('with AUTH_ALLOWED_EMAILS set, only listed addresses get mail or accounts, 
   const count =
     await sql`SELECT count(*)::int AS n FROM auth_user WHERE email = 'outsider@example.com'`
   expect(count[0].n).toBe(0)
+})
+
+async function credentialUser(
+  db: Awaited<ReturnType<typeof authFixture>>['db'],
+  email: string,
+  password: string,
+  emailVerified = true
+) {
+  const id = randomUUID()
+  await db
+    .insert(authUser)
+    .values({ id, name: 'Fixture', email, emailVerified })
+  await db.insert(authAccount).values({
+    id: randomUUID(),
+    accountId: id,
+    providerId: 'credential',
+    userId: id,
+    password: await hashPassword(password)
+  })
+  return id
+}
+
+const sessionsFor = async (userId: string) =>
+  (await sql`SELECT 1 FROM auth_session WHERE user_id = ${userId}`).length
+
+test('sign-in is refused, without starting a session, for addresses outside the allowlist or unverified', async () => {
+  const fixture = await authFixture({ allowedEmails: ['member@example.com'] })
+  const password = 'Disposable Password123!'
+  const removed = await credentialUser(
+    fixture.db,
+    'removed@example.com',
+    password
+  )
+  const unverified = await credentialUser(
+    fixture.db,
+    'member@example.com',
+    password,
+    false
+  )
+  // A wrong password still gets the ordinary answer, so the refusal below
+  // reveals nothing to someone who does not hold the credential.
+  expect(
+    (
+      await fixture.request('/sign-in/email', {
+        email: 'removed@example.com',
+        password: 'not-the-password'
+      })
+    ).status
+  ).toBe(401)
+  // Better Auth refuses unverified passwords itself ("Email not verified");
+  // the session hook is what stops the address outside the allowlist.
+  for (const [email, userId, message] of [
+    ['removed@example.com', removed, 'This account does not have access.'],
+    ['member@example.com', unverified, 'Email not verified']
+  ] as const) {
+    await sql`DELETE FROM auth_rate_limit`
+    const refused = await fixture.request('/sign-in/email', { email, password })
+    expect(refused.status).toBe(403)
+    expect((await refused.json()).message).toBe(message)
+    expect(mergeCookies(refused)).not.toContain('session_token=')
+    expect(await sessionsFor(userId)).toBe(0)
+  }
+
+  // Removing an address revokes sign-in for an account that used to work.
+  await sql`UPDATE auth_user SET email_verified = true WHERE id = ${unverified}`
+  await sql`DELETE FROM auth_rate_limit`
+  expect(
+    (
+      await fixture.request('/sign-in/email', {
+        email: 'member@example.com',
+        password
+      })
+    ).status
+  ).toBe(200)
+  const narrowed = createDatePotAuth(
+    fixture.db,
+    {
+      baseURL: origin,
+      secret,
+      allowedEmails: ['someone-else@example.com'],
+      dailyEmailLimit: 40
+    },
+    async () => {}
+  )
+  const revoked = await narrowed.handler(
+    new Request(origin + '/api/auth/sign-in/email', {
+      method: 'POST',
+      headers: {
+        Origin: origin,
+        'Content-Type': 'application/json',
+        'CF-Connecting-IP': '198.51.100.' + ++fixtureNumber
+      },
+      body: JSON.stringify({ email: 'member@example.com', password })
+    })
+  )
+  expect(revoked.status).toBe(403)
+  expect((await revoked.json()).message).toBe(
+    'This account does not have access.'
+  )
+  expect(mergeCookies(revoked)).not.toContain('session_token=')
+  expect(await sessionsFor(unverified)).toBe(1)
+})
+
+test('with open sign-up, any verified address still signs in with a password', async () => {
+  const fixture = await authFixture()
+  const password = 'Disposable Password123!'
+  const verified = await credentialUser(
+    fixture.db,
+    'anyone@example.com',
+    password
+  )
+  const unverified = await credentialUser(
+    fixture.db,
+    'pending@example.com',
+    password,
+    false
+  )
+  const signedIn = await fixture.request('/sign-in/email', {
+    email: 'anyone@example.com',
+    password
+  })
+  expect(signedIn.status).toBe(200)
+  const cookie = mergeCookies(signedIn)
+  expect(cookie).toContain('session_token=')
+  expect(await sessionsFor(verified)).toBe(1)
+  expect((await fixture.call('users.me', cookie)).status).toBe(200)
+  // Open sign-up still needs a confirmed email.
+  const refused = await fixture.request('/sign-in/email', {
+    email: 'pending@example.com',
+    password
+  })
+  expect(refused.status).toBe(403)
+  expect(mergeCookies(refused)).not.toContain('session_token=')
+  expect(await sessionsFor(unverified)).toBe(0)
 })
 
 test('open password sign-up requires a confirmed email and never reveals existing accounts', async () => {
