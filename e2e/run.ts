@@ -2,7 +2,8 @@
 //
 // 1. Starts a throwaway Postgres cluster (initdb in a temp dir, free port),
 //    unless E2E_DATABASE_URL already names a disposable local database.
-// 2. Migrates it and seeds a throwaway, verified password user. The random
+// 2. Migrates it and seeds a throwaway, verified password user, plus a
+//    verified outsider whose address is not on the allowlist. The random
 //    credentials exist only in this process and the Playwright child.
 // 3. Builds the app, then runs Playwright. playwright.config.ts starts the
 //    production server against the throwaway database on a free port.
@@ -127,6 +128,10 @@ async function seedUser(databaseUrl: string) {
   const email = `e2e-${randomUUID()}@example.test`
   const password = randomBytes(24).toString('base64url')
   const userId = randomUUID()
+  const outsider = {
+    email: `former-member-${randomUUID()}@example.test`,
+    password: randomBytes(24).toString('base64url')
+  }
   const sql = postgres(databaseUrl, {
     max: 1,
     connect_timeout: 2,
@@ -143,10 +148,17 @@ async function seedUser(databaseUrl: string) {
     await sql`INSERT INTO auth_account (id, account_id, provider_id, user_id, password)
       VALUES (${randomUUID()}, ${userId}, 'credential', ${userId}, ${await hashPassword(password)})`
     await sql`UPDATE "user" SET auth_user_id = ${userId} WHERE id = '22222222-2222-4222-8222-222222222221'`
+    // A verified account whose address is not on the allowlist, as after
+    // access is removed.
+    const outsiderId = randomUUID()
+    await sql`INSERT INTO auth_user (id, name, email, email_verified)
+      VALUES (${outsiderId}, 'Former Member', ${outsider.email}, true)`
+    await sql`INSERT INTO auth_account (id, account_id, provider_id, user_id, password)
+      VALUES (${randomUUID()}, ${outsiderId}, 'credential', ${outsiderId}, ${await hashPassword(outsider.password)})`
   } finally {
     await sql.end()
   }
-  return { email, password }
+  return { email, password, outsider }
 }
 
 let exitCode = 1
@@ -189,6 +201,8 @@ try {
         E2E_DATABASE_URL: databaseUrl,
         E2E_USERNAME: user.email,
         E2E_PASSWORD: user.password,
+        E2E_OUTSIDER_USERNAME: user.outsider.email,
+        E2E_OUTSIDER_PASSWORD: user.outsider.password,
         // Production server settings for the throwaway environment. Email is
         // never sent: the seeded user signs in with a password.
         NODE_ENV: 'test',
