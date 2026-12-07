@@ -87,6 +87,24 @@ test('a beer’s ratings are shown and its overall rating is averaged', async ({
   await expect(page.getByText('Test Partner')).toBeVisible()
   await expect(page.getByText('Northern Monk', { exact: true })).toBeVisible()
   await capture(page, info, 'beer-ratings')
+
+  // Faith's two ratings: wankyness 2 and 4, taste 4 and 4. The list shows the
+  // overall stars (the mean of both averages, to the nearest half star), then
+  // each criterion's average.
+  await page.goto('/beers')
+  const row = page.getByRole('row').filter({
+    has: page.getByRole('cell', { name: 'Faith', exact: true })
+  })
+  await expect(
+    row.getByRole('group', { name: /^Rating: / }).nth(0)
+  ).toHaveAccessibleName('Rating: 3.50 out of 5 stars')
+  await expect(
+    row.getByRole('group', { name: /^Rating: / }).nth(1)
+  ).toHaveAccessibleName('Rating: 3.00 out of 5 stars')
+  await expect(
+    row.getByRole('group', { name: /^Rating: / }).nth(2)
+  ).toHaveAccessibleName('Rating: 4.00 out of 5 stars')
+  await capture(page, info, 'beer-ratings-averaged')
 })
 
 test('a vinyl can be added and appears in the list', async ({ page }, info) => {

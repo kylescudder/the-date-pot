@@ -7,7 +7,9 @@
 //    credentials exist only in this process and the Playwright child.
 // 3. Builds the app, then runs Playwright. playwright.config.ts starts the
 //    production server against the throwaway database on a free port.
-// 4. Stops the cluster and deletes its directory, even on failure.
+// 4. On a full run, fails if any test failed, was skipped, passed only on
+//    retry or went missing (e2e/verify-results.ts).
+// 5. Stops the cluster and deletes its directory, even on failure.
 //
 // No production data, accounts or secrets are used.
 import { spawn, spawnSync } from 'node:child_process'
@@ -18,6 +20,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { hashPassword } from 'better-auth/crypto'
 import postgres from 'postgres'
+import { RESULTS_FILE, verifyResults } from './verify-results'
 
 // Per-repository settings.
 const DATABASE_NAME = 'date_pot_e2e'
@@ -186,6 +189,8 @@ try {
   run(MIGRATE, { ...process.env, DATABASE_URL: databaseUrl })
   const user = await seedUser(databaseUrl)
   if (process.env.E2E_SKIP_BUILD !== '1') run(BUILD)
+  // A previous run's results must never stand in for this one's.
+  await rm(RESULTS_FILE, { force: true })
 
   const port = await freePort()
   const origin = `http://localhost:${port}`
@@ -220,6 +225,16 @@ try {
   exitCode = await new Promise<number>((resolve) =>
     child.on('exit', (code) => resolve(code ?? 1))
   )
+  // Playwright exits 0 when tests are skipped or missing; a full run must not.
+  // Arguments (a file, -g, --project) select part of the suite, so the check
+  // only applies to a full run.
+  if (process.argv.length > 2)
+    console.log('Partial run: the full-suite results check was not applied.')
+  else {
+    const problems = await verifyResults()
+    for (const problem of problems) console.error(problem)
+    if (problems.length) exitCode = 1
+  }
 } catch (error) {
   console.error(error instanceof Error ? error.message : error)
 } finally {

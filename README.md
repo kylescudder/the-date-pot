@@ -76,3 +76,19 @@ recreates the `public` and `drizzle` schemas before migrating and seeding,
 so retries start from clean fixtures. All data in those schemas is deleted;
 never point it at valuable data.
 Passkeys, real email delivery and production are not exercised.
+
+## Test guards
+
+A test run that passes with tests missing still fails:
+
+- After a full `bun run test:e2e`, `e2e/verify-results.ts` fails the run if
+  any test failed, was skipped or passed only on retry, or if fewer than
+  `MINIMUM_TESTS` ran. Runs with Playwright arguments (a file, `-g`) select
+  part of the suite and skip this check.
+- `bun run test` writes JUnit reports to `state/test/`, and
+  `tests/verify-unit-results.ts` applies the same rules to each suite, including
+  a test file that runs no tests.
+- Playwright refuses `test.only` in CI, and `bun run lint` rejects `.only`,
+  `.skip`, `.todo` and `.fixme` in test files.
+
+Raise the minimum counts when you add tests.
