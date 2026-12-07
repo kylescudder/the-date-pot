@@ -9,7 +9,7 @@
     "build": "vite build",
     "start": "bun server/index.ts",
     "typecheck": "tsc --noEmit",
-    "test": "bun test ./server/*.test.ts && bun test ./client/*.test.ts",
+    "test": "mkdir -p state/test && bun test --reporter=junit --reporter-outfile=state/test/server.xml ./server/*.test.ts && bun test --reporter=junit --reporter-outfile=state/test/client.xml ./client/*.test.ts && bun tests/verify-unit-results.ts",
     "test:e2e": "bun e2e/run.ts",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "bun server/migrate.ts",
