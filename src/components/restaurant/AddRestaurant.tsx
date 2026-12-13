@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react'
 import { usePathname, useRouter } from '@/lib/navigation'
 import {
   archiveRestaurant,
-  deleteRestaurantNote,
+  saveRestaurantNotes,
   updateRestaurant
 } from '@/lib/api'
 import { archiveToast, deleteToast, successToast } from '@/lib/toast'
@@ -108,13 +108,12 @@ export default function AddRestaurant(props: {
       address: values.address,
       cuisines: values.cuisines,
       whens: values.whens,
-      notes: values.notes
+      notes
     }
 
     const restaurant = await updateRestaurant(payload).catch(() => undefined)
 
     if (!restaurant) return
-    notes.forEach((element) => {})
     if (pathname.includes('/restaurant/')) {
       successToast(restaurant.name)
       setChangesMade(true)
@@ -137,16 +136,25 @@ export default function AddRestaurant(props: {
     }, 1000)
   }
 
-  const pullNote = async (note: string) => {
-    const updatedNotes = notes.filter((item) => item !== note)
-    setNotes(updatedNotes)
-    await deleteRestaurantNote(note, props.restaurant.id)
+  // A saved restaurant's notes change at once, like its ratings; a new one's
+  // are sent when it is first saved. On failure nothing changes on screen.
+  const persistNotes = async (next: string[]) =>
+    props.restaurant.id === '' ||
+    !!(await saveRestaurantNotes(props.restaurant.id, next).catch(
+      () => undefined
+    ))
+
+  const pullNote = async (index: number) => {
+    const next = notes.filter((_, i) => i !== index)
+    if (!(await persistNotes(next))) return
+    setNotes(next)
     deleteToast('Note')
   }
 
   const pullAddNote = async (note: string) => {
-    const newNoteList = [...notes, note]
-    setNotes(newNoteList)
+    const next = [...notes, note]
+    if (!(await persistNotes(next))) return
+    setNotes(next)
     setOpen(false)
   }
 
@@ -307,9 +315,13 @@ export default function AddRestaurant(props: {
               onOpenChange={setOpen}
             />
           </div>
-          {notes.map((note: string) => {
-            return <NoteCard key={note} note={note} func={pullNote} />
-          })}
+          {notes.map((note: string, index: number) => (
+            <NoteCard
+              key={`${index}-${note}`}
+              note={note}
+              onRemove={() => pullNote(index)}
+            />
+          ))}
           <Button type='submit'>
             {props.restaurant.id === '' ? 'Add' : 'Update'} Restaurant
           </Button>

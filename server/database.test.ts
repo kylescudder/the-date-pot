@@ -151,7 +151,7 @@ test('the owner CLI replays safely and keeps its journal private from runtime', 
     clients.push(journalSql)
     const journal =
       await journalSql`SELECT * FROM drizzle.__drizzle_migrations ORDER BY id`
-    expect(journal).toHaveLength(5)
+    expect(journal).toHaveLength(6)
     await journalSql.end()
 
     const runtimeSql = database(roleUrl(runtime))
@@ -165,6 +165,12 @@ test('the owner CLI replays safely and keeps its journal private from runtime', 
     expect(photos.map((row) => row.avatar_version)).toEqual(['v1'])
     await runtimeSql`DELETE FROM auth_user WHERE id = 'grant-test'`
     expect(await runtimeSql`SELECT * FROM user_profile`).toHaveLength(0)
+    // Columns added to an existing table (0005) need no new grant.
+    await runtimeSql`INSERT INTO restaurant (id, name, address) VALUES ('77777777-7777-4777-8777-777777777771', 'Grant test', '')`
+    await runtimeSql`INSERT INTO "restaurantNote" (id, note, "restaurantId", position)
+      VALUES (gen_random_uuid(), 'Grant note', '77777777-7777-4777-8777-777777777771', 0)`
+    await runtimeSql`DELETE FROM restaurant WHERE id = '77777777-7777-4777-8777-777777777771'`
+    expect(await runtimeSql`SELECT * FROM "restaurantNote"`).toHaveLength(0)
     await runMigration()
     expect(await db.select().from(beerType)).toMatchObject([
       { beerType: 'Connection test' }
