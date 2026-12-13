@@ -88,6 +88,9 @@ A test run that passes with tests missing still fails:
 - `bun run test` writes JUnit reports to `state/test/`, and
   `tests/verify-unit-results.ts` applies the same rules to each suite, including
   a test file that runs no tests.
+- `deploy/run_hook_tests.py` (Python hook tests) and
+  `deploy/receiver/run-tests.sh` (Node receiver tests) fail on skipped, todo or
+  missing tests as well as failures.
 - Playwright refuses `test.only` in CI, and `bun run lint` rejects `.only`,
   `.skip`, `.todo` and `.fixme` in test files.
 

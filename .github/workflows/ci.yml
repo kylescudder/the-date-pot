@@ -37,9 +37,9 @@ jobs:
       - name: Test
         run: docker run --rm --network host -e TEST_DATABASE_URL=postgres://postgres@127.0.0.1:5432/postgres the-date-pot:checks sh -c 'bun run test && bun run test:connections'
       - name: Test deployment hooks
-        run: python3 -B -m unittest discover -s deploy -p 'test_*.py' -v
+        run: python3 -B deploy/run_hook_tests.py
       - name: Test webhook receiver
-        run: docker run --rm -v "$PWD/deploy/receiver:/app:ro" -w /app node:24-alpine@sha256:06d7adf3e0ef61a13f1d28682726366f97a15aa1888c934d3ecec86c33918b53 node --test server.test.mjs
+        run: docker run --rm -v "$PWD/deploy/receiver:/app:ro" -w /app node:24-alpine@sha256:06d7adf3e0ef61a13f1d28682726366f97a15aa1888c934d3ecec86c33918b53 sh run-tests.sh
       - name: Build production image
         run: docker build --build-arg DATE_POT_REVISION="$GITHUB_SHA" -t the-date-pot:ci .
 

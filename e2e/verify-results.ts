@@ -7,7 +7,7 @@ import { readFile } from 'node:fs/promises'
 
 // The number of tests in the suite. Raise it when adding tests: it catches a
 // spec that silently stops collecting tests.
-export const MINIMUM_TESTS = 13
+export const MINIMUM_TESTS = 15
 export const RESULTS_FILE = 'state/e2e/results.json'
 
 type Results = {
