@@ -437,6 +437,42 @@ test('restaurant notes are kept in order, replaced as a whole and private to the
   expect(stored.map((row) => row.note)).toEqual(['Cash only'])
 })
 
+test('overlapping note saves leave one whole list, never both', async () => {
+  const me = caller(kyle)
+  const lists = [
+    ['First A', 'First B'],
+    ['Second A', 'Second B', 'Second C']
+  ]
+  const outcomes: string[] = []
+  for (let round = 0; round < 20; round++) {
+    const { id } = await me.restaurant.save({
+      id: '',
+      name: `Overlap ${round}`,
+      address: '',
+      cuisines: [],
+      whens: []
+    })
+    await Promise.all([
+      ...lists.map((notes) =>
+        me.restaurant.saveNotes({ restaurantId: id, notes })
+      ),
+      me.restaurant.save({
+        id,
+        name: `Overlap ${round}`,
+        address: '',
+        cuisines: [],
+        whens: [],
+        notes: ['From the form']
+      })
+    ])
+    outcomes.push((await me.restaurant.get(id)).notes.join(' | '))
+  }
+  const whole = new Set(
+    [...lists, ['From the form']].map((notes) => notes.join(' | '))
+  )
+  expect(outcomes.filter((notes) => !whole.has(notes))).toEqual([])
+})
+
 test('/healthz reports the revision, or 503 when the database is down', async () => {
   const app = (checkHealth: () => Promise<void>) =>
     createApp({

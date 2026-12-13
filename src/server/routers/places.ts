@@ -147,6 +147,8 @@ export const restaurantRouter = router({
     .input(z.object({ restaurantId: id, notes: notesInput }))
     .mutation(({ ctx, input }) =>
       ctx.db.transaction(async (tx) => {
+        // Lock the restaurant so replacements of its notes, here or in
+        // `save` (whose update takes the same lock), run one at a time.
         const rows = await tx
           .select({ id: restaurant.id })
           .from(restaurant)
@@ -157,6 +159,7 @@ export const restaurantRouter = router({
             )
           )
           .limit(1)
+          .for('update')
         if (!rows[0]) notFound()
         await replaceNotes(tx, input.restaurantId, input.notes)
         return { notes: input.notes }

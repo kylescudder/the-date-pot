@@ -4,13 +4,13 @@ import type { Beers } from './models/beers'
 import type { Films } from './models/films'
 import type { Restaurants } from './models/restaurants'
 import type { Activity, Coffee, CoffeeRating, Vinyl } from '@/server/db/schema'
-import { api, refresh } from './trpc'
+import { api, markStale, refresh } from './trpc'
 import { failureToast } from './toast'
 
 // Every change goes through here. A refused or failed change tells the person
 // why, then rejects so the form stops: no success message, no navigation, and
 // what they typed stays on screen to try again.
-async function changed<T>(result: Promise<T>) {
+async function changed<T>(result: Promise<T>, { refetch = true } = {}) {
   let value: T
   try {
     value = await result
@@ -18,7 +18,7 @@ async function changed<T>(result: Promise<T>) {
     failureToast(error)
     throw error
   }
-  await refresh()
+  await (refetch ? refresh() : markStale())
   return value
 }
 
@@ -104,8 +104,13 @@ export const updateRestaurant = (restaurant: Restaurants) =>
   )
 export const archiveRestaurant = (id: string) =>
   changed(api().restaurant.archive.mutate(id))
+// Notes save at once while the rest of the form may hold unsaved edits.
+// Fetching the restaurant again would redraw the form from the server and
+// lose them, so the change only marks the data out of date.
 export const saveRestaurantNotes = (restaurantId: string, notes: string[]) =>
-  changed(api().restaurant.saveNotes.mutate({ restaurantId, notes }))
+  changed(api().restaurant.saveNotes.mutate({ restaurantId, notes }), {
+    refetch: false
+  })
 
 export const updateActivity = (activity: Activity) =>
   changed(

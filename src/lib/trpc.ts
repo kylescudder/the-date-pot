@@ -20,3 +20,9 @@ export function api() {
 export function refresh() {
   return session.queryClient.invalidateQueries()
 }
+
+// Marks everything out of date without fetching it now. Pages fetch afresh
+// when next shown, and the form on screen keeps what has been typed.
+export function markStale() {
+  return session.queryClient.invalidateQueries({ refetchType: 'none' })
+}

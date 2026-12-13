@@ -46,3 +46,21 @@ test('a blank note cannot be added', async ({ page }) => {
     dialog.getByRole('button', { name: 'Update Note' })
   ).toBeDisabled()
 })
+
+test('adding a note keeps unsaved edits to the rest of the form', async ({
+  page
+}, info) => {
+  await page.goto(rudys)
+  await expect(page.locator('#name')).toHaveValue("Rudy's Pizza")
+  await page.locator('#name').fill("Rudy's Pizza Ancoats")
+
+  await addNote(page, 'Cash only on weekends')
+  await expect(page.getByText('Cash only on weekends')).toBeVisible()
+  await expect(page.locator('#name')).toHaveValue("Rudy's Pizza Ancoats")
+  await capture(page, info, 'edit-kept-after-note')
+
+  // The note was saved on its own; the unsaved name was not.
+  await page.reload()
+  await expect(page.getByText('Cash only on weekends')).toBeVisible()
+  await expect(page.locator('#name')).toHaveValue("Rudy's Pizza")
+})
