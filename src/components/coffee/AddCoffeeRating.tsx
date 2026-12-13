@@ -1,7 +1,7 @@
 'use client'
 
 import { updateCoffeeRating } from '@/lib/api'
-import { option } from '@/lib/models/select-options'
+import { option, selectedValue } from '@/lib/models/select-options'
 import { Coffee, User } from '@/server/db/schema'
 import { CoffeeRatings } from '@/lib/models/coffeeRatings'
 import { Button } from '@/components/ui/button'
@@ -53,17 +53,16 @@ export default function AddCoffeeRating(props: {
     e.stopPropagation()
 
     const values = form.getValues()
+    const userId = selectedValue(values.userId)
 
-    const filteredUsers = props.users.filter(
-      (user) => user.id === values.userId[0]
-    )
+    const filteredUsers = props.users.filter((user) => user.id === userId)
     const username = filteredUsers.length > 0 ? filteredUsers[0]!.name : ''
     const payload: CoffeeRatings = {
       id: values.id,
       coffeeId: props.coffee.id,
       experience: values.experience,
       taste: values.taste,
-      userId: values.userId,
+      userId,
       username: username
     }
     if (payload.coffeeId !== '') {

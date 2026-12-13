@@ -9,7 +9,7 @@ import BackButton from '../shared/BackButton'
 import Map from '../shared/Map'
 import ReloadMapPlaceholder from '../shared/ReloadMapPlaceholder'
 import { Activity, Expense } from '@/server/db/schema'
-import { option } from '@/lib/models/select-options'
+import { option, selectedValue } from '@/lib/models/select-options'
 import { requiredText } from '@/lib/form-rules'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -75,7 +75,7 @@ export default function AddActivity(props: {
       ...props.activity,
       name: values.name,
       address: values.address,
-      expenseId: values.expenseId
+      expenseId: selectedValue(values.expenseId)
     }
 
     const activity = await updateActivity(payload).catch(() => undefined)
