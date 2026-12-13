@@ -116,8 +116,12 @@ export default function AddBeer(props: {
         ))
       )
         return
-      const updatedArray = beerRatings.filter((item) => item !== rating)
-      setBeerRatings(updatedArray)
+      // Filter the latest list: another removal may have finished meanwhile.
+      setBeerRatings((current) =>
+        current.filter((item) =>
+          rating.id === '' ? item !== rating : item.id !== rating.id
+        )
+      )
       deleteToast(`${rating!.username}'s rating`)
       setChangesMade(true)
     }

@@ -91,8 +91,12 @@ export default function AddCoffee(props: {
         ))
       )
         return
-      const updatedArray = coffeeRatings.filter((item) => item !== rating)
-      setCoffeeRatings(updatedArray)
+      // Filter the latest list: another removal may have finished meanwhile.
+      setCoffeeRatings((current) =>
+        current.filter((item) =>
+          rating.id === '' ? item !== rating : item.id !== rating.id
+        )
+      )
       deleteToast(`${rating!.username}'s rating`)
       setChangesMade(true)
     }
