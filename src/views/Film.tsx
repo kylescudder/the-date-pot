@@ -2,6 +2,7 @@ import { getRouteApi } from '@tanstack/react-router'
 import { useQuery } from '@tanstack/react-query'
 import AddFilm from '@/components/film/AddFilm'
 import PageState from '@/components/shared/PageState'
+import { formKey } from '@/lib/form-key'
 import { useTRPC } from '@/lib/trpc'
 
 const routeApi = getRouteApi('/film/$id')
@@ -17,7 +18,7 @@ export function Film() {
     <PageState queries={[film, directors, genres, platforms]} what='that film'>
       {() => (
         <AddFilm
-          key={film.dataUpdatedAt}
+          key={formKey(id, [film, directors, genres, platforms])}
           film={film.data!}
           directorList={directors.data!}
           genreList={genres.data!}

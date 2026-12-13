@@ -2,6 +2,7 @@ import { getRouteApi } from '@tanstack/react-router'
 import { useQuery } from '@tanstack/react-query'
 import AddCoffee from '@/components/coffee/AddCoffee'
 import PageState from '@/components/shared/PageState'
+import { formKey } from '@/lib/form-key'
 import { useTRPC } from '@/lib/trpc'
 
 const routeApi = getRouteApi('/coffee/$id')
@@ -24,7 +25,7 @@ export function Coffee() {
     >
       {() => (
         <AddCoffee
-          key={coffee.dataUpdatedAt}
+          key={formKey(id, [coffee, ratings, users])}
           coffee={coffee.data!}
           ratings={ratings.data!}
           users={users.data!}

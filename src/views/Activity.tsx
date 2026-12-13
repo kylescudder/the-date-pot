@@ -2,6 +2,7 @@ import { getRouteApi } from '@tanstack/react-router'
 import { useQuery } from '@tanstack/react-query'
 import AddActivity from '@/components/activity/AddActivity'
 import PageState from '@/components/shared/PageState'
+import { formKey } from '@/lib/form-key'
 import { useTRPC } from '@/lib/trpc'
 
 const routeApi = getRouteApi('/activity/$id')
@@ -23,7 +24,7 @@ export function Activity() {
     >
       {() => (
         <AddActivity
-          key={activity.dataUpdatedAt}
+          key={formKey(id, [activity, expenses])}
           activity={activity.data!}
           expenseList={expenses.data!}
           longLat={longLat.data ?? []}
