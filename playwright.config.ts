@@ -7,12 +7,16 @@ export default defineConfig({
   testDir: './e2e',
   fullyParallel: false,
   workers: 1,
+  // A committed test.only would quietly shrink the CI run.
+  forbidOnly: !!process.env.CI,
   timeout: 45000,
   expect: { timeout: 10000 },
   outputDir: 'state/e2e/test-results',
   reporter: [
     ['list'],
-    ['html', { outputFolder: 'state/e2e/playwright-report', open: 'never' }]
+    ['html', { outputFolder: 'state/e2e/playwright-report', open: 'never' }],
+    // Read by e2e/verify-results.ts after every full run.
+    ['json', { outputFile: 'state/e2e/results.json' }]
   ],
   webServer: process.env.E2E_PORT
     ? {
