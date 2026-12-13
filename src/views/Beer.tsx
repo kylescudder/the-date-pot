@@ -2,6 +2,7 @@ import { getRouteApi } from '@tanstack/react-router'
 import { useQuery } from '@tanstack/react-query'
 import AddBeer from '@/components/beer/AddBeer'
 import PageState from '@/components/shared/PageState'
+import { formKey } from '@/lib/form-key'
 import { useTRPC } from '@/lib/trpc'
 
 const routeApi = getRouteApi('/beer/$id')
@@ -21,7 +22,7 @@ export function Beer() {
     >
       {() => (
         <AddBeer
-          key={beer.dataUpdatedAt}
+          key={formKey(id, [beer, ratings, users, breweries, beerTypes])}
           beer={beer.data!}
           ratings={ratings.data!}
           users={users.data!}

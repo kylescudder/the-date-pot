@@ -6,7 +6,7 @@ import { readFile } from 'node:fs/promises'
 // a test file that silently stops collecting tests.
 const MINIMUM_TESTS: Record<string, number> = {
   'state/test/server.xml': 50,
-  'state/test/client.xml': 11
+  'state/test/client.xml': 12
 }
 
 const attribute = (tag: string, name: string) =>

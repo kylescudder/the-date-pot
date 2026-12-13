@@ -2,6 +2,7 @@ import { getRouteApi } from '@tanstack/react-router'
 import { useQuery } from '@tanstack/react-query'
 import AddRestaurant from '@/components/restaurant/AddRestaurant'
 import PageState from '@/components/shared/PageState'
+import { formKey } from '@/lib/form-key'
 import { useTRPC } from '@/lib/trpc'
 
 const routeApi = getRouteApi('/restaurant/$id')
@@ -24,7 +25,7 @@ export function Restaurant() {
     >
       {() => (
         <AddRestaurant
-          key={restaurant.dataUpdatedAt}
+          key={formKey(id, [restaurant, cuisines, whens])}
           restaurant={restaurant.data!}
           longLat={longLat.data ?? []}
           cuisineList={cuisines.data!}
