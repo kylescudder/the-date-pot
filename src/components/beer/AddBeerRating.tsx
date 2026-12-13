@@ -1,11 +1,11 @@
-'usea   client'
+'use client'
 
 import { option } from '@/lib/models/select-options'
 import { Beer, User } from '@/server/db/schema'
 import { BeerRatings } from '@/lib/models/beerRatings'
 import { updateBeerRating } from '@/lib/api'
 import { Button } from '@/components/ui/button'
-import { Controller, useForm, type FieldValues } from 'react-hook-form'
+import { Controller, useForm } from 'react-hook-form'
 import {
   Form,
   FormControl,
@@ -121,7 +121,7 @@ export default function AddBeerRating(props: {
         <FormField
           control={form.control}
           name='taste'
-          render={({ field }) => (
+          render={() => (
             <FormItem>
               <FormLabel>Taste</FormLabel>
               <FormControl>
@@ -147,7 +147,7 @@ export default function AddBeerRating(props: {
         <FormField
           control={form.control}
           name='wankyness'
-          render={({ field }) => (
+          render={() => (
             <FormItem>
               <FormLabel>Wankyness</FormLabel>
               <FormControl>

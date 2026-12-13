@@ -2,7 +2,6 @@
 
 import React from 'react'
 import AddActivity from './AddActivity'
-import Loading from '../shared/Loading'
 import List from '../shared/List'
 import { Activity, Expense } from '@/server/db/schema'
 import { DataTableColumnHeader } from '../ui/data-table-header'
@@ -13,8 +12,6 @@ export default function ActivityList(props: {
   expenseList: Expense[]
   longLat: number[]
 }) {
-  const [loading, setLoading] = React.useState(false)
-
   const newActivity: Activity = {
     id: '',
     name: '',
@@ -39,9 +36,7 @@ export default function ActivityList(props: {
     }
   ]
 
-  return loading ? (
-    <Loading />
-  ) : (
+  return (
     <List
       records={props.activities}
       potName='Activity'

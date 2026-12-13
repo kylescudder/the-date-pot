@@ -5,7 +5,7 @@ import { option } from '@/lib/models/select-options'
 import { Coffee, User } from '@/server/db/schema'
 import { CoffeeRatings } from '@/lib/models/coffeeRatings'
 import { Button } from '@/components/ui/button'
-import { Controller, FieldValues, useForm } from 'react-hook-form'
+import { Controller, useForm } from 'react-hook-form'
 import {
   Form,
   FormControl,
@@ -121,7 +121,7 @@ export default function AddCoffeeRating(props: {
         <FormField
           control={form.control}
           name='taste'
-          render={({ field }) => (
+          render={() => (
             <FormItem>
               <FormLabel>Taste</FormLabel>
               <FormControl>
@@ -147,7 +147,7 @@ export default function AddCoffeeRating(props: {
         <FormField
           control={form.control}
           name='experience'
-          render={({ field }) => (
+          render={() => (
             <FormItem>
               <FormLabel>Experience</FormLabel>
               <FormControl>

@@ -64,8 +64,8 @@ export default function AddBeer(props: {
       label: beerType.beerType
     })
   )
-  const [breweries, setBreweries] = useState<option[]>(breweryOptions)
-  const [beerTypes, setBeerTypes] = useState<option[]>(beerTypeOptions)
+  const [breweries] = useState<option[]>(breweryOptions)
+  const [beerTypes] = useState<option[]>(beerTypeOptions)
 
   interface formBeer {
     id: string

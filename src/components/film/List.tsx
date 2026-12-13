@@ -2,7 +2,6 @@
 
 import React from 'react'
 import AddFilm from './AddFilm'
-import Loading from '../shared/Loading'
 import List from '../shared/List'
 import { Director, Genre, Platform } from '@/server/db/schema'
 import { Films } from '@/lib/models/films'
@@ -15,8 +14,6 @@ export default function FilmList(props: {
   genreList: Genre[]
   platformList: Platform[]
 }) {
-  const [loading, setLoading] = React.useState(false)
-
   const newFilm: Films = {
     id: '',
     addedById: '',
@@ -65,9 +62,7 @@ export default function FilmList(props: {
     }
   ]
 
-  return loading ? (
-    <Loading />
-  ) : (
+  return (
     <List
       records={props.films}
       potName='Film'
