@@ -18,9 +18,17 @@ import FullScreenModal from '../shared/FullScreenModal'
 import ReloadMapPlaceholder from '@/components/shared/ReloadMapPlaceholder'
 import { Coffee, User } from '@/server/db/schema'
 import { CoffeeRatings } from '@/lib/models/coffeeRatings'
+import { requiredText } from '@/lib/form-rules'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Form, FormControl, FormField, FormItem, FormLabel } from '../ui/form'
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage
+} from '../ui/form'
 import { StarRating } from '../ui/star-rating'
 
 export default function AddCoffee(props: {
@@ -75,9 +83,16 @@ export default function AddCoffee(props: {
 
   const handleRemoveRecord = async (rating: CoffeeRatings) => {
     if (rating !== null) {
+      if (
+        rating.id !== '' &&
+        !(await deleteCoffeeRating(rating).then(
+          () => true,
+          () => false
+        ))
+      )
+        return
       const updatedArray = coffeeRatings.filter((item) => item !== rating)
       setCoffeeRatings(updatedArray)
-      if (rating.id !== '') await deleteCoffeeRating(rating)
       deleteToast(`${rating!.username}'s rating`)
       setChangesMade(true)
     }
@@ -90,9 +105,11 @@ export default function AddCoffee(props: {
       address: values.address
     }
 
-    const coffee = await updateCoffee(payload)
+    const coffee = await updateCoffee(payload).catch(() => undefined)
 
-    await Promise.all(
+    if (!coffee) return
+
+    const ratingsSaved = await Promise.all(
       coffeeRatings.map(async (rating: CoffeeRatings) => {
         const updatedRating = {
           ...rating,
@@ -101,8 +118,14 @@ export default function AddCoffee(props: {
 
         await updateCoffeeRating(updatedRating)
       })
+    ).then(
+      () => true,
+      () => false
     )
+    // A new coffee is saved even if a rating was not: open it rather than
+    // leave a form whose retry would add it twice.
     if (pathname.includes('/coffee/')) {
+      if (!ratingsSaved) return
       successToast(coffee.name)
       setChangesMade(true)
 
@@ -121,7 +144,7 @@ export default function AddCoffee(props: {
   }
 
   const handleArchive = async () => {
-    await archiveCoffee(props.coffee.id)
+    if (!(await archiveCoffee(props.coffee.id).catch(() => undefined))) return
     archiveToast(props.coffee.name)
     setTimeout(() => {
       const url = `${window.location.protocol}//${window.location.host}`
@@ -178,6 +201,7 @@ export default function AddCoffee(props: {
           <FormField
             control={form.control}
             name='name'
+            rules={requiredText('Name')}
             render={({ field }: { field: FieldValues }) => (
               <FormItem>
                 <FormLabel htmlFor='name'>Name</FormLabel>
@@ -191,6 +215,7 @@ export default function AddCoffee(props: {
                     />
                   </div>
                 </FormControl>
+                <FormMessage />
               </FormItem>
             )}
           />
