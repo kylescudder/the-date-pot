@@ -5,9 +5,19 @@ import type { Films } from './models/films'
 import type { Restaurants } from './models/restaurants'
 import type { Activity, Coffee, CoffeeRating, Vinyl } from '@/server/db/schema'
 import { api, refresh } from './trpc'
+import { failureToast } from './toast'
 
+// Every change goes through here. A refused or failed change tells the person
+// why, then rejects so the form stops: no success message, no navigation, and
+// what they typed stays on screen to try again.
 async function changed<T>(result: Promise<T>) {
-  const value = await result
+  let value: T
+  try {
+    value = await result
+  } catch (error) {
+    failureToast(error)
+    throw error
+  }
   await refresh()
   return value
 }

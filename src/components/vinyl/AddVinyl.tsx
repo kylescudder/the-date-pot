@@ -7,11 +7,19 @@ import { archiveToast, successToast } from '@/lib/toast'
 import { IconTrash } from '@tabler/icons-react'
 import BackButton from '../shared/BackButton'
 import { Vinyl } from '@/server/db/schema'
+import { requiredText } from '@/lib/form-rules'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Checkbox } from '@/components/ui/checkbox'
 import { type FieldValues, useForm } from 'react-hook-form'
-import { Form, FormControl, FormField, FormItem, FormLabel } from '../ui/form'
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage
+} from '../ui/form'
 
 export default function AddVinyl(props: { vinyl: Vinyl }) {
   const router = useRouter()
@@ -48,7 +56,9 @@ export default function AddVinyl(props: { vinyl: Vinyl }) {
       purchased: values.purchased
     }
 
-    const vinyl = await updateVinyl(payload)
+    const vinyl = await updateVinyl(payload).catch(() => undefined)
+
+    if (!vinyl) return
 
     if (pathname.includes('/vinyl/')) {
       successToast(vinyl.name)
@@ -59,7 +69,7 @@ export default function AddVinyl(props: { vinyl: Vinyl }) {
   }
 
   const handleArchive = async () => {
-    await archiveVinyl(props.vinyl.id)
+    if (!(await archiveVinyl(props.vinyl.id).catch(() => undefined))) return
     archiveToast(props.vinyl.name)
     setTimeout(() => {
       const url = `${window.location.protocol}//${window.location.host}`
@@ -94,6 +104,7 @@ export default function AddVinyl(props: { vinyl: Vinyl }) {
           <FormField
             control={form.control}
             name='name'
+            rules={requiredText('Name')}
             render={({ field }: { field: FieldValues }) => (
               <FormItem>
                 <FormLabel htmlFor='name'>Name</FormLabel>
@@ -107,12 +118,14 @@ export default function AddVinyl(props: { vinyl: Vinyl }) {
                     />
                   </div>
                 </FormControl>
+                <FormMessage />
               </FormItem>
             )}
           />
           <FormField
             control={form.control}
             name='artist'
+            rules={requiredText('Artist')}
             render={({ field }: { field: FieldValues }) => (
               <FormItem>
                 <FormLabel htmlFor='name'>Artist Name</FormLabel>
@@ -126,6 +139,7 @@ export default function AddVinyl(props: { vinyl: Vinyl }) {
                     />
                   </div>
                 </FormControl>
+                <FormMessage />
               </FormItem>
             )}
           />

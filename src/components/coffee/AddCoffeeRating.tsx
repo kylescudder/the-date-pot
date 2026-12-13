@@ -67,7 +67,8 @@ export default function AddCoffeeRating(props: {
       username: username
     }
     if (payload.coffeeId !== '') {
-      const rating = await updateCoffeeRating(payload)
+      const rating = await updateCoffeeRating(payload).catch(() => undefined)
+      if (!rating) return
       const ratingWithUsername: CoffeeRatings = {
         ...rating,
         username: username

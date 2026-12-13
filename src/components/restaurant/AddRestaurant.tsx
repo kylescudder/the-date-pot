@@ -18,9 +18,17 @@ import AddRestaurantNote from './AddRestaurantNote'
 import ReloadMapPlaceholder from '../shared/ReloadMapPlaceholder'
 import { Cuisine, When } from '@/server/db/schema'
 import { Restaurants } from '@/lib/models/restaurants'
+import { requiredText } from '@/lib/form-rules'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Form, FormControl, FormField, FormItem, FormLabel } from '../ui/form'
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage
+} from '../ui/form'
 import { FieldValues, useForm } from 'react-hook-form'
 import {
   MultiSelector,
@@ -103,7 +111,9 @@ export default function AddRestaurant(props: {
       notes: values.notes
     }
 
-    const restaurant = await updateRestaurant(payload)
+    const restaurant = await updateRestaurant(payload).catch(() => undefined)
+
+    if (!restaurant) return
     notes.forEach((element) => {})
     if (pathname.includes('/restaurant/')) {
       successToast(restaurant.name)
@@ -118,7 +128,8 @@ export default function AddRestaurant(props: {
   }
 
   const handleArchive = async () => {
-    await archiveRestaurant(props.restaurant.id)
+    if (!(await archiveRestaurant(props.restaurant.id).catch(() => undefined)))
+      return
     archiveToast(props.restaurant.name)
     setTimeout(() => {
       const url = `${window.location.protocol}//${window.location.host}`
@@ -166,6 +177,7 @@ export default function AddRestaurant(props: {
           <FormField
             control={form.control}
             name='name'
+            rules={requiredText('Name')}
             render={({ field }: { field: FieldValues }) => (
               <FormItem>
                 <FormLabel htmlFor='name'>Name</FormLabel>
@@ -179,6 +191,7 @@ export default function AddRestaurant(props: {
                     />
                   </div>
                 </FormControl>
+                <FormMessage />
               </FormItem>
             )}
           />

@@ -67,7 +67,8 @@ export default function AddBeerRating(props: {
     }
 
     if (payload.beerId !== '') {
-      const rating = await updateBeerRating(payload)
+      const rating = await updateBeerRating(payload).catch(() => undefined)
+      if (!rating) return
       const ratingWithUsername: BeerRatings = {
         ...rating,
         username: username

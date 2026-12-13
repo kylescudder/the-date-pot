@@ -9,6 +9,7 @@ import BackButton from '../shared/BackButton'
 import { option } from '@/lib/models/select-options'
 import { Films } from '@/lib/models/films'
 import { Director, Genre, Platform } from '@/server/db/schema'
+import { requiredText } from '@/lib/form-rules'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { FieldValues, useForm } from 'react-hook-form'
@@ -111,7 +112,9 @@ export default function AddFilm(props: {
       platforms: values.platforms
     }
 
-    const film = await updateFilm(payload)
+    const film = await updateFilm(payload).catch(() => undefined)
+
+    if (!film) return
     if (pathname.includes('/film/')) {
       successToast(film.name)
       setChangesMade(true)
@@ -121,7 +124,7 @@ export default function AddFilm(props: {
   }
 
   const handleArchive = async () => {
-    await archiveFilm(props.film.id)
+    if (!(await archiveFilm(props.film.id).catch(() => undefined))) return
     archiveToast(props.film.name)
     setTimeout(() => {
       const url = `${window.location.protocol}//${window.location.host}`
@@ -160,6 +163,7 @@ export default function AddFilm(props: {
           <FormField
             control={form.control}
             name='name'
+            rules={requiredText('Name')}
             render={({ field }: { field: FieldValues }) => (
               <FormItem>
                 <FormLabel htmlFor='name'>Name</FormLabel>
@@ -173,6 +177,7 @@ export default function AddFilm(props: {
                     />
                   </div>
                 </FormControl>
+                <FormMessage />
               </FormItem>
             )}
           />
