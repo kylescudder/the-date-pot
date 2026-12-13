@@ -98,13 +98,14 @@ export const updateRestaurant = (restaurant: Restaurants) =>
       address: restaurant.address,
       archive: restaurant.archive,
       cuisines: restaurant.cuisines,
-      whens: restaurant.whens
+      whens: restaurant.whens,
+      notes: restaurant.notes
     })
   )
 export const archiveRestaurant = (id: string) =>
   changed(api().restaurant.archive.mutate(id))
-// Notes have never been stored, so there is nothing to delete on the server.
-export const deleteRestaurantNote = async (_note: string, _id: string) => {}
+export const saveRestaurantNotes = (restaurantId: string, notes: string[]) =>
+  changed(api().restaurant.saveNotes.mutate({ restaurantId, notes }))
 
 export const updateActivity = (activity: Activity) =>
   changed(

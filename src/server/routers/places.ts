@@ -1,15 +1,41 @@
 import { randomUUID } from 'node:crypto'
-import { and, eq } from 'drizzle-orm'
+import { and, asc, eq } from 'drizzle-orm'
 import { z } from 'zod'
+import type { Orm } from '../db'
 import {
   activity,
   restaurant,
   restaurantCuisines,
+  restaurantNote,
   restaurantWhens,
   vinyl
 } from '../db/schema'
-import { id, ids, member, notFound, router } from '../trpc'
+import { id, ids, member, notFound, router, text } from '../trpc'
 import { addressInput, nameInput, optionalId } from './shared'
+
+// A restaurant's notes, in order. Saving always sends the complete list.
+const notesInput = z.array(text.min(1).max(1000)).max(100)
+
+type Transaction = Parameters<Parameters<Orm['transaction']>[0]>[0]
+
+async function replaceNotes(
+  tx: Transaction,
+  restaurantId: string,
+  notes: string[]
+) {
+  await tx
+    .delete(restaurantNote)
+    .where(eq(restaurantNote.restaurantId, restaurantId))
+  if (notes.length)
+    await tx.insert(restaurantNote).values(
+      notes.map((note, position) => ({
+        id: randomUUID(),
+        restaurantId,
+        note,
+        position
+      }))
+    )
+}
 
 const restaurantInput = z.object({
   id: optionalId,
@@ -17,7 +43,8 @@ const restaurantInput = z.object({
   address: addressInput,
   archive: z.boolean().nullable().default(false),
   cuisines: ids,
-  whens: ids
+  whens: ids,
+  notes: notesInput.default([])
 })
 
 export const restaurantRouter = router({
@@ -41,7 +68,7 @@ export const restaurantRouter = router({
       )
       .limit(1)
     if (!rows[0]) notFound()
-    const [cuisines, whens] = await Promise.all([
+    const [cuisines, whens, notes] = await Promise.all([
       ctx.db
         .select({ id: restaurantCuisines.cuisineId })
         .from(restaurantCuisines)
@@ -49,14 +76,18 @@ export const restaurantRouter = router({
       ctx.db
         .select({ id: restaurantWhens.whenId })
         .from(restaurantWhens)
-        .where(eq(restaurantWhens.restaurantId, input))
+        .where(eq(restaurantWhens.restaurantId, input)),
+      ctx.db
+        .select({ note: restaurantNote.note })
+        .from(restaurantNote)
+        .where(eq(restaurantNote.restaurantId, input))
+        .orderBy(asc(restaurantNote.position), asc(restaurantNote.id))
     ])
     return {
       ...rows[0],
       cuisines: cuisines.map((link) => link.id ?? ''),
       whens: whens.map((link) => link.id ?? ''),
-      // Notes have never been stored against a restaurant.
-      notes: [] as string[]
+      notes: notes.map((row) => row.note)
     }
   }),
   save: member.input(restaurantInput).mutation(({ ctx, input }) =>
@@ -106,9 +137,31 @@ export const restaurantRouter = router({
             whenId
           }))
         )
+      await replaceNotes(tx, restaurantId, input.notes)
       return rows[0]
     })
   ),
+  // Adding or removing a note on a saved restaurant takes effect at once,
+  // like a rating, without saving the rest of the form.
+  saveNotes: member
+    .input(z.object({ restaurantId: id, notes: notesInput }))
+    .mutation(({ ctx, input }) =>
+      ctx.db.transaction(async (tx) => {
+        const rows = await tx
+          .select({ id: restaurant.id })
+          .from(restaurant)
+          .where(
+            and(
+              eq(restaurant.id, input.restaurantId),
+              eq(restaurant.userGroupId, ctx.groupId)
+            )
+          )
+          .limit(1)
+        if (!rows[0]) notFound()
+        await replaceNotes(tx, input.restaurantId, input.notes)
+        return { notes: input.notes }
+      })
+    ),
   archive: member.input(id).mutation(async ({ ctx, input }) => {
     const rows = await ctx.db
       .update(restaurant)

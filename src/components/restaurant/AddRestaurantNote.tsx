@@ -17,17 +17,26 @@ export default function AddRestaurantNote(props: {
     setNote(e.target.value)
   }
   const handleSubmit = async () => {
-    props.addNote(note)
+    // The server keeps notes of 1 to 1000 characters.
+    const text = note.trim()
+    if (text) props.addNote(text)
   }
   return (
     <div className='p-6'>
       <Label htmlFor='note'>Note</Label>
       <Textarea
+        id='note'
         placeholder='Penny for your thoughts?'
         onChange={handleChange}
+        maxLength={1000}
         className='mt-2'
       />
-      <Button type='button' onClick={handleSubmit} className='mt-4 w-full'>
+      <Button
+        type='button'
+        onClick={handleSubmit}
+        disabled={!note.trim()}
+        className='mt-4 w-full'
+      >
         {props.restaurant.id === '' ? 'Add' : 'Update'} Note
       </Button>
     </div>

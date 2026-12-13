@@ -36,6 +36,13 @@
       "when": 1794172115730,
       "tag": "0004_drop_clerk_id",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797192561498,
+      "tag": "0005_restaurant_notes",
+      "breakpoints": true
     }
   ]
 }

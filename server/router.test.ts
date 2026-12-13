@@ -103,7 +103,7 @@ test('the baseline leaves a database created by drizzle-kit push untouched', asy
   ])
   const journal =
     await pushed`SELECT count(*)::int AS n FROM drizzle.__drizzle_migrations`
-  expect(journal[0].n).toBe(5)
+  expect(journal[0].n).toBe(6)
 })
 
 test('dropping the Clerk id keeps linked members on a database at 0003_profile', async () => {
@@ -373,6 +373,68 @@ test('places are scoped to the group and geocoding stays server-side', async () 
     purchased: true
   })
   expect(vinyl.purchased).toBe(true)
+})
+
+test('restaurant notes are kept in order, replaced as a whole and private to the group', async () => {
+  const me = caller(kyle)
+  const stranger = caller('99999999-9999-4999-8999-999999999998')
+  const restaurant = await me.restaurant.save({
+    id: '',
+    name: 'Noted',
+    address: '',
+    archive: false,
+    cuisines: [],
+    whens: [],
+    notes: ['Book ahead', 'Try the pie']
+  })
+  // A note from before notes belonged to a restaurant is never shown.
+  await sql`INSERT INTO "restaurantNote" (id, note) VALUES (${randomUUID()}, 'Orphan')`
+  expect((await me.restaurant.get(restaurant.id)).notes).toEqual([
+    'Book ahead',
+    'Try the pie'
+  ])
+
+  expect(
+    await me.restaurant.saveNotes({
+      restaurantId: restaurant.id,
+      notes: ['Try the pie', 'Cash only']
+    })
+  ).toEqual({ notes: ['Try the pie', 'Cash only'] })
+  expect((await me.restaurant.get(restaurant.id)).notes).toEqual([
+    'Try the pie',
+    'Cash only'
+  ])
+  // Saving the form sends the full list too.
+  await me.restaurant.save({
+    id: restaurant.id,
+    name: 'Noted',
+    address: '',
+    archive: false,
+    cuisines: [],
+    whens: [],
+    notes: ['Cash only']
+  })
+  expect((await me.restaurant.get(restaurant.id)).notes).toEqual(['Cash only'])
+
+  await expect(
+    stranger.restaurant.saveNotes({
+      restaurantId: restaurant.id,
+      notes: ['Hijacked']
+    })
+  ).rejects.toMatchObject({ code: 'NOT_FOUND' })
+  await expect(
+    me.restaurant.saveNotes({ restaurantId: restaurant.id, notes: ['  '] })
+  ).rejects.toMatchObject({ code: 'BAD_REQUEST' })
+  await expect(
+    me.restaurant.saveNotes({
+      restaurantId: restaurant.id,
+      notes: ['x'.repeat(1001)]
+    })
+  ).rejects.toMatchObject({ code: 'BAD_REQUEST' })
+  expect((await me.restaurant.get(restaurant.id)).notes).toEqual(['Cash only'])
+  const stored =
+    await sql`SELECT note FROM "restaurantNote" WHERE "restaurantId" = ${restaurant.id}`
+  expect(stored.map((row) => row.note)).toEqual(['Cash only'])
 })
 
 test('/healthz reports the revision, or 503 when the database is down', async () => {

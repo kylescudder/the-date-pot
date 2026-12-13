@@ -6,6 +6,7 @@ import {
   boolean,
   uuid,
   integer,
+  index,
   doublePrecision,
   text
 } from 'drizzle-orm/pg-core'
@@ -172,12 +173,22 @@ export const restaurant = createTable('restaurant', {
   address: varchar('address').notNull()
 })
 
-export const restaurantNote = createTable('restaurantNote', {
-  id: uuid('id')
-    .primaryKey()
-    .$defaultFn(() => randomUUID()),
-  note: varchar('note').notNull()
-})
+// A restaurant's notes, in the order they were added. Rows from before notes
+// were linked to a restaurant have no restaurantId and are never shown.
+export const restaurantNote = createTable(
+  'restaurantNote',
+  {
+    id: uuid('id')
+      .primaryKey()
+      .$defaultFn(() => randomUUID()),
+    note: varchar('note').notNull(),
+    restaurantId: uuid('restaurantId').references(() => restaurant.id, {
+      onDelete: 'cascade'
+    }),
+    position: integer('position').notNull().default(0)
+  },
+  (table) => [index('restaurantNote_restaurantId_idx').on(table.restaurantId)]
+)
 
 export type Restaurant = typeof restaurant.$inferSelect
 
