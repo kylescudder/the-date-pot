@@ -1,4 +1,5 @@
-import { expect, test, type Page, type TestInfo } from '@playwright/test'
+import { type Page, type TestInfo } from '@playwright/test'
+import { expect, test } from './fixtures'
 
 // Saves a PNG of the settled page and attaches it to this test's report entry.
 async function capture(page: Page, info: TestInfo, name: string) {

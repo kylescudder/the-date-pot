@@ -1,7 +1,8 @@
-import { expect, test, type Page, type TestInfo } from '@playwright/test'
+import { type Page, type TestInfo } from '@playwright/test'
+import { expect, test } from './fixtures'
 
 // These journeys cut the network to one tRPC call (the request never reaches
-// the server) to show what a member sees when a change is not saved. The
+// the server) to show what a member sees when loading or saving fails. The
 // retry, and everything else, goes to the real server and database.
 
 const notSaved = 'That wasn’t saved. Check your connection and try again.'
@@ -95,4 +96,21 @@ test('a record without a name is not sent and says what is missing', async ({
   await dialog.getByRole('button', { name: /Add Film/ }).click()
   await page.waitForURL(/\/film\/[0-9a-f-]{36}$/)
   await expect(page.locator('#name')).toHaveValue('Frances Ha')
+})
+
+test('a page that fails to load offers Try again, which loads it', async ({
+  page
+}, info) => {
+  // The query retries once by itself, so the page shows its error only after
+  // two failed requests; every request fails until the connection returns.
+  const restore = await cut(page, 'beer.get')
+  await page.goto('/beer/55555555-5555-4555-8555-555555555551')
+  await expect(
+    page.getByText('Something went wrong getting that beer!')
+  ).toBeVisible()
+  await capture(page, info, 'load-failed')
+
+  await restore()
+  await page.getByRole('button', { name: 'Try again' }).click()
+  await expect(page.locator('#name')).toHaveValue('Faith')
 })

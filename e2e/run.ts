@@ -2,9 +2,10 @@
 //
 // 1. Starts a throwaway Postgres cluster (initdb in a temp dir, free port),
 //    unless E2E_DATABASE_URL already names a disposable local database.
-// 2. Migrates it and seeds a throwaway, verified password user, plus a
-//    verified outsider whose address is not on the allowlist. The random
-//    credentials exist only in this process and the Playwright child.
+// 2. Migrates it and seeds throwaway, verified password accounts: a member,
+//    their partner in the same pot, a stranger in another pot, and an
+//    outsider whose address is not on the allowlist. The random credentials
+//    exist only in this process and the Playwright child.
 // 3. Builds the app, then runs Playwright. playwright.config.ts starts the
 //    production server against the throwaway database on a free port.
 // 4. On a full run, fails if any test failed, was skipped, passed only on
@@ -127,13 +128,29 @@ async function throwawayDatabase() {
   return `postgres://postgres@127.0.0.1:${port}/${DATABASE_NAME}`
 }
 
-async function seedUser(databaseUrl: string) {
-  const email = `e2e-${randomUUID()}@example.test`
-  const password = randomBytes(24).toString('base64url')
-  const userId = randomUUID()
-  const outsider = {
-    email: `former-member-${randomUUID()}@example.test`,
-    password: randomBytes(24).toString('base64url')
+type Account = { email: string; password: string }
+
+const throwawayAccount = (prefix: string): Account => ({
+  email: `${prefix}-${randomUUID()}@example.test`,
+  password: randomBytes(24).toString('base64url')
+})
+
+// Seeds the fixtures and four verified password accounts:
+// - member: Test Kyle, in our pot
+// - partner: Test Partner, in the same pot
+// - stranger: the only member of another pot
+// - outsider: not linked and not on the allowlist, as after access is removed
+async function seedAccounts(databaseUrl: string) {
+  const accounts = {
+    member: throwawayAccount('e2e'),
+    partner: throwawayAccount('e2e-partner'),
+    stranger: throwawayAccount('e2e-stranger'),
+    outsider: throwawayAccount('former-member')
+  }
+  const links: Partial<Record<keyof typeof accounts, string>> = {
+    member: '22222222-2222-4222-8222-222222222221',
+    partner: '22222222-2222-4222-8222-222222222222',
+    stranger: '99999999-9999-4999-8999-999999999998'
   }
   const sql = postgres(databaseUrl, {
     max: 1,
@@ -146,22 +163,20 @@ async function seedUser(databaseUrl: string) {
         new URL('../tests/fixtures/seed.sql', import.meta.url)
       ).text()
     )
-    await sql`INSERT INTO auth_user (id, name, email, email_verified)
-      VALUES (${userId}, 'E2E Tester', ${email}, true)`
-    await sql`INSERT INTO auth_account (id, account_id, provider_id, user_id, password)
-      VALUES (${randomUUID()}, ${userId}, 'credential', ${userId}, ${await hashPassword(password)})`
-    await sql`UPDATE "user" SET auth_user_id = ${userId} WHERE id = '22222222-2222-4222-8222-222222222221'`
-    // A verified account whose address is not on the allowlist, as after
-    // access is removed.
-    const outsiderId = randomUUID()
-    await sql`INSERT INTO auth_user (id, name, email, email_verified)
-      VALUES (${outsiderId}, 'Former Member', ${outsider.email}, true)`
-    await sql`INSERT INTO auth_account (id, account_id, provider_id, user_id, password)
-      VALUES (${randomUUID()}, ${outsiderId}, 'credential', ${outsiderId}, ${await hashPassword(outsider.password)})`
+    for (const [role, account] of Object.entries(accounts)) {
+      const id = randomUUID()
+      await sql`INSERT INTO auth_user (id, name, email, email_verified)
+        VALUES (${id}, ${'E2E ' + role}, ${account.email}, true)`
+      await sql`INSERT INTO auth_account (id, account_id, provider_id, user_id, password)
+        VALUES (${randomUUID()}, ${id}, 'credential', ${id}, ${await hashPassword(account.password)})`
+      const member = links[role as keyof typeof accounts]
+      if (member)
+        await sql`UPDATE "user" SET auth_user_id = ${id} WHERE id = ${member}`
+    }
   } finally {
     await sql.end()
   }
-  return { email, password, outsider }
+  return accounts
 }
 
 let exitCode = 1
@@ -187,7 +202,7 @@ try {
     }
   }
   run(MIGRATE, { ...process.env, DATABASE_URL: databaseUrl })
-  const user = await seedUser(databaseUrl)
+  const accounts = await seedAccounts(databaseUrl)
   if (process.env.E2E_SKIP_BUILD !== '1') run(BUILD)
   // A previous run's results must never stand in for this one's.
   await rm(RESULTS_FILE, { force: true })
@@ -204,12 +219,16 @@ try {
         E2E_PORT: String(port),
         E2E_BASE_URL: origin,
         E2E_DATABASE_URL: databaseUrl,
-        E2E_USERNAME: user.email,
-        E2E_PASSWORD: user.password,
-        E2E_OUTSIDER_USERNAME: user.outsider.email,
-        E2E_OUTSIDER_PASSWORD: user.outsider.password,
+        E2E_USERNAME: accounts.member.email,
+        E2E_PASSWORD: accounts.member.password,
+        E2E_PARTNER_USERNAME: accounts.partner.email,
+        E2E_PARTNER_PASSWORD: accounts.partner.password,
+        E2E_STRANGER_USERNAME: accounts.stranger.email,
+        E2E_STRANGER_PASSWORD: accounts.stranger.password,
+        E2E_OUTSIDER_USERNAME: accounts.outsider.email,
+        E2E_OUTSIDER_PASSWORD: accounts.outsider.password,
         // Production server settings for the throwaway environment. Email is
-        // never sent: the seeded user signs in with a password.
+        // never sent: the seeded accounts sign in with passwords.
         NODE_ENV: 'test',
         PORT: String(port),
         DATABASE_URL: databaseUrl,
@@ -218,7 +237,11 @@ try {
         BETTER_AUTH_SECRET: randomBytes(32).toString('hex'),
         BREVO_API_KEY: 'e2e-unused',
         AUTH_EMAIL_FROM: 'e2e@example.test',
-        AUTH_ALLOWED_EMAILS: user.email
+        AUTH_ALLOWED_EMAILS: [
+          accounts.member.email,
+          accounts.partner.email,
+          accounts.stranger.email
+        ].join(',')
       }
     }
   )

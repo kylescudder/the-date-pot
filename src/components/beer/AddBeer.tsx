@@ -379,10 +379,14 @@ export default function AddBeer(props: {
                       {rating.username}
                     </div>
                     <div className='contents w-1/2'>
-                      <IconCircleMinus
+                      <button
+                        type='button'
                         onClick={() => handleRemoveRecord(rating)}
+                        aria-label={`Remove ${rating.username}'s rating`}
                         className='text-destructive float-right'
-                      />
+                      >
+                        <IconCircleMinus />
+                      </button>
                     </div>
                     <div className='flex items-center pt-2 text-base'>
                       <span className='mr-2 inline-block w-32 rounded-full bg-gray-200 px-3 py-1 text-center text-sm font-black text-gray-700'>

@@ -67,5 +67,25 @@ export default tseslint.config(
         }
       ]
     }
+  },
+  {
+    // Browser tests need e2e/fixtures.ts: without its per-test client address
+    // the whole suite shares one rate-limit bucket.
+    files: ['e2e/**/*.ts'],
+    ignores: ['e2e/fixtures.ts', 'e2e/setup.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            {
+              name: '@playwright/test',
+              importNames: ['test', 'expect'],
+              message: "Import test and expect from './fixtures'."
+            }
+          ]
+        }
+      ]
+    }
   }
 )
