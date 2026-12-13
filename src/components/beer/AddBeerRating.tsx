@@ -1,6 +1,6 @@
 'use client'
 
-import { option } from '@/lib/models/select-options'
+import { option, selectedValue } from '@/lib/models/select-options'
 import { Beer, User } from '@/server/db/schema'
 import { BeerRatings } from '@/lib/models/beerRatings'
 import { updateBeerRating } from '@/lib/api'
@@ -51,10 +51,9 @@ export default function AddBeerRating(props: {
     e.stopPropagation()
 
     const values = form.getValues()
+    const userId = selectedValue(values.userId)
 
-    const filteredUsers = props.users.filter(
-      (user) => user.id === values.userId[0]
-    )
+    const filteredUsers = props.users.filter((user) => user.id === userId)
     const username = filteredUsers.length > 0 ? filteredUsers[0]!.name : ''
 
     const payload: BeerRatings = {
@@ -62,7 +61,7 @@ export default function AddBeerRating(props: {
       beerId: props.beer.id,
       wankyness: values.wankyness,
       taste: values.taste,
-      userId: values.userId,
+      userId,
       username: username
     }
 
