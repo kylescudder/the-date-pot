@@ -68,6 +68,9 @@ function AuthenticatedApp() {
   const [confirmedSignedOut, setConfirmedSignedOut] = useState<string | null>(
     null
   )
+  // A confirmation is only good until the auth pages are shown: signing in
+  // there returns to the same path, which must be checked again.
+  if (isAuthRoute && confirmedSignedOut !== null) setConfirmedSignedOut(null)
   const needsCheck =
     !isPending &&
     !session &&
