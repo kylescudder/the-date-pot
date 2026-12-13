@@ -44,7 +44,7 @@ export const Route = createRootRoute({
   shellComponent: RootDocument,
   notFoundComponent: () => (
     <div className='flex min-h-full flex-col items-center justify-center gap-2 p-6'>
-      <p className='text-2xl font-black'>This page could not be found.</p>
+      <h1 className='text-2xl font-black'>This page could not be found.</h1>
       <a className='text-primary underline' href='/'>
         Back to the pot
       </a>
