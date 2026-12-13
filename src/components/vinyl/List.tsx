@@ -2,15 +2,12 @@
 
 import React from 'react'
 import AddVinyl from './AddVinyl'
-import Loading from '../shared/Loading'
 import List from '../shared/List'
 import { Vinyl } from '@/server/db/schema'
 import { ColumnDef } from '@tanstack/react-table'
 import { DataTableColumnHeader } from '../ui/data-table-header'
 
 export default function VinylList(props: { vinyls: Vinyl[] }) {
-  const [loading, setLoading] = React.useState(false)
-
   const newVinyl = {
     id: '',
     name: '',
@@ -53,9 +50,7 @@ export default function VinylList(props: { vinyls: Vinyl[] }) {
     }
   ]
 
-  return loading ? (
-    <Loading />
-  ) : (
+  return (
     <List
       records={props.vinyls}
       potName='Vinyl'

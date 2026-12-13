@@ -7,7 +7,6 @@ const Map = (props: { longLat: number[]; title: string }) => {
     googleMapsApiKey: import.meta.env.VITE_GOOGLE_MAPS_API_KEY ?? ''
   })
 
-  const [map, setMap] = React.useState<any>(null)
   const lat = props.longLat[1] || 0
   const lng = props.longLat[0] || 0
   const center = {
@@ -15,15 +14,8 @@ const Map = (props: { longLat: number[]; title: string }) => {
     lng: lng
   }
   const onLoad = React.useCallback(function callback(map: any) {
-    // This is just an example of getting and using the map instance!!! don't just blindly copy!
     const bounds = new window.google.maps.LatLngBounds(center)
     map.setCenter(bounds)
-
-    setMap(map)
-  }, [])
-
-  const onUnmount = React.useCallback(function callback(map: any) {
-    setMap(null)
   }, [])
 
   return isLoaded ? (
@@ -32,7 +24,6 @@ const Map = (props: { longLat: number[]; title: string }) => {
       center={center}
       zoom={15}
       onLoad={onLoad}
-      onUnmount={onUnmount}
     >
       <Marker position={{ lat: lat, lng: lng }} />
     </GoogleMap>

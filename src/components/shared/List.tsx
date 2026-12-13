@@ -1,7 +1,6 @@
 'use client'
 
 import React, { useEffect, useRef, useState } from 'react'
-import { useRouter } from '@/lib/navigation'
 import { ColumnDef } from '@tanstack/react-table'
 import { IconFilePlus, IconSearch } from '@tabler/icons-react'
 import FullScreenModal from './FullScreenModal'
@@ -26,8 +25,6 @@ export default function List(props: {
     setSearchOpen(true)
     focusRef.current?.focus()
   }
-
-  const router = useRouter()
 
   useEffect(() => {
     if (searchValue !== '') {

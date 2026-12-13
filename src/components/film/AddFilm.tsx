@@ -44,7 +44,6 @@ export default function AddFilm(props: {
   const router = useRouter()
   const pathname = usePathname()
   const [changesMade, setChangesMade] = useState<boolean>(false)
-  const [open, setOpen] = useState<boolean>(false)
 
   const directorOptions: option[] = props.directorList.map(
     (director: Director) => ({
@@ -52,21 +51,19 @@ export default function AddFilm(props: {
       label: director.directorName
     })
   )
-  const [directors, setDirectors] = useState<option[]>(directorOptions)
+  const [directors] = useState<option[]>(directorOptions)
   const genreOptions: option[] = props.genreList.map((genre: Genre) => ({
     value: genre.id,
     label: genre.genreText
   }))
-  const [genres, setGenres] = useState<option[]>(genreOptions)
+  const [genres] = useState<option[]>(genreOptions)
   const platformOptions: option[] = props.platformList.map(
     (platform: Platform) => ({
       value: platform.id,
       label: platform.platformName
     })
   )
-  const [platforms, setPlatforms] = useState<option[]>(platformOptions)
-
-  const filmNote: string = ''
+  const [platforms] = useState<option[]>(platformOptions)
 
   interface formFilm {
     id: string
@@ -130,10 +127,6 @@ export default function AddFilm(props: {
       const url = `${window.location.protocol}//${window.location.host}`
       window.location.href = `${url}/films`
     }, 1000)
-  }
-
-  const pullData = (data: boolean) => {
-    setOpen(data)
   }
 
   return (

@@ -66,12 +66,12 @@ export default function AddRestaurant(props: {
       label: cuisine.cuisine
     })
   )
-  const [cuisines, setCuisines] = useState<option[]>(cuisineOptions)
+  const [cuisines] = useState<option[]>(cuisineOptions)
   const whenOptions: option[] = props.whenList.map((when: When) => ({
     value: when.id,
     label: when.when
   }))
-  const [whens, setWhens] = useState<option[]>(whenOptions)
+  const [whens] = useState<option[]>(whenOptions)
 
   const restaurantNote: string = ''
 

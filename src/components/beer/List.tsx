@@ -2,7 +2,6 @@
 
 import React from 'react'
 import AddBeer from './AddBeer'
-import Loading from '../shared/Loading'
 import List from '../shared/List'
 import { Beer, BeerType, Brewery, User } from '@/server/db/schema'
 import { BeerRatings } from '@/lib/models/beerRatings'
@@ -16,8 +15,6 @@ export default function BeerList(props: {
   breweryList: Brewery[]
   beerTypeList: BeerType[]
 }) {
-  const [loading, setLoading] = React.useState(false)
-
   const ratings: BeerRatings[] = []
 
   const newBeer = {
@@ -100,9 +97,7 @@ export default function BeerList(props: {
     }
   ]
 
-  return loading ? (
-    <Loading />
-  ) : (
+  return (
     <List
       records={props.beers}
       potName='Beer'
