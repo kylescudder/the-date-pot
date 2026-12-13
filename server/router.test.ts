@@ -199,6 +199,188 @@ test('another group’s records cannot be read, changed or archived', async () =
   })
 })
 
+test('every kind of record is private to its group', async () => {
+  const stranger = caller('99999999-9999-4999-8999-999999999998')
+  const grindsmith = '55555555-5555-4555-8555-555555555561'
+  const ladyBird = '55555555-5555-4555-8555-555555555571'
+  const rudys = '55555555-5555-4555-8555-555555555581'
+  const crazyGolf = '55555555-5555-4555-8555-555555555591'
+  const blue = '55555555-5555-4555-8555-5555555555a1'
+  const [coffeeRating] =
+    await sql`SELECT id FROM "coffeeRating" WHERE "coffeeId" = ${grindsmith}`
+  const [beerRating] =
+    await sql`SELECT id FROM "beerRating" WHERE "beerId" = ${faith} LIMIT 1`
+  const before = await sql`
+    SELECT name, archive FROM coffee WHERE id = ${grindsmith}
+    UNION ALL SELECT name, archive FROM film WHERE id = ${ladyBird}
+    UNION ALL SELECT name, archive FROM restaurant WHERE id = ${rudys}
+    UNION ALL SELECT name, archive FROM activity WHERE id = ${crazyGolf}
+    UNION ALL SELECT name, archive FROM vinyl WHERE id = ${blue}`
+  expect(before).toHaveLength(5)
+
+  const attempts: [string, () => Promise<unknown>][] = [
+    ['coffee.get', () => stranger.coffee.get(grindsmith)],
+    ['coffee.ratings', () => stranger.coffee.ratings(grindsmith)],
+    [
+      'coffee.save',
+      () =>
+        stranger.coffee.save({ id: grindsmith, name: 'Hijacked', address: '' })
+    ],
+    ['coffee.archive', () => stranger.coffee.archive(grindsmith)],
+    [
+      'coffee.saveRating',
+      () =>
+        stranger.coffee.saveRating({
+          id: '',
+          coffeeId: grindsmith,
+          userId: '99999999-9999-4999-8999-999999999998',
+          experience: 1,
+          taste: 1
+        })
+    ],
+    [
+      'coffee.deleteRating',
+      () => stranger.coffee.deleteRating(coffeeRating.id)
+    ],
+    ['beer.deleteRating', () => stranger.beer.deleteRating(beerRating.id)],
+    ['film.get', () => stranger.film.get(ladyBird)],
+    [
+      'film.save',
+      () =>
+        stranger.film.save({
+          id: ladyBird,
+          name: 'Hijacked',
+          addedDate: new Date('2026-01-05'),
+          releaseDate: new Date('2017-11-03'),
+          runTime: 1,
+          directors: [],
+          genres: [],
+          platforms: []
+        })
+    ],
+    ['film.archive', () => stranger.film.archive(ladyBird)],
+    ['restaurant.get', () => stranger.restaurant.get(rudys)],
+    [
+      'restaurant.save',
+      () =>
+        stranger.restaurant.save({
+          id: rudys,
+          name: 'Hijacked',
+          address: '',
+          cuisines: [],
+          whens: []
+        })
+    ],
+    [
+      'restaurant.saveNotes',
+      () =>
+        stranger.restaurant.saveNotes({ restaurantId: rudys, notes: ['Hi'] })
+    ],
+    ['restaurant.archive', () => stranger.restaurant.archive(rudys)],
+    ['activity.get', () => stranger.activity.get(crazyGolf)],
+    [
+      'activity.save',
+      () =>
+        stranger.activity.save({
+          id: crazyGolf,
+          name: 'Hijacked',
+          address: '',
+          expenseId: null
+        })
+    ],
+    ['activity.archive', () => stranger.activity.archive(crazyGolf)],
+    ['vinyl.get', () => stranger.vinyl.get(blue)],
+    [
+      'vinyl.save',
+      () =>
+        stranger.vinyl.save({ id: blue, name: 'Hijacked', artist: 'Nobody' })
+    ],
+    ['vinyl.archive', () => stranger.vinyl.archive(blue)]
+  ]
+  const outcomes: Record<string, string> = {}
+  for (const [name, attempt] of attempts)
+    outcomes[name] = await attempt().then(
+      () => 'allowed',
+      (error: { code?: string }) => error.code ?? 'unknown error'
+    )
+  expect(outcomes).toEqual(
+    Object.fromEntries(attempts.map(([name]) => [name, 'NOT_FOUND']))
+  )
+
+  const after = await sql`
+    SELECT name, archive FROM coffee WHERE id = ${grindsmith}
+    UNION ALL SELECT name, archive FROM film WHERE id = ${ladyBird}
+    UNION ALL SELECT name, archive FROM restaurant WHERE id = ${rudys}
+    UNION ALL SELECT name, archive FROM activity WHERE id = ${crazyGolf}
+    UNION ALL SELECT name, archive FROM vinyl WHERE id = ${blue}`
+  expect(after).toEqual(before)
+  const ratings =
+    await sql`SELECT count(*)::int AS count FROM "coffeeRating" WHERE id = ${coffeeRating.id}
+      UNION ALL SELECT count(*)::int FROM "beerRating" WHERE id = ${beerRating.id}`
+  expect(ratings.map((row) => row.count)).toEqual([1, 1])
+  const [notes] =
+    await sql`SELECT count(*)::int AS count FROM "restaurantNote" WHERE "restaurantId" = ${rudys}`
+  expect(notes.count).toBe(0)
+})
+
+test('a record needs a name that is not just spaces', async () => {
+  const me = caller(kyle)
+  const attempts: [string, () => Promise<unknown>][] = [
+    [
+      'beer',
+      () =>
+        me.beer.save({
+          id: '',
+          name: '   ',
+          abv: 1,
+          breweries: [],
+          beerTypes: []
+        })
+    ],
+    ['coffee', () => me.coffee.save({ id: '', name: ' ', address: '' })],
+    [
+      'restaurant',
+      () =>
+        me.restaurant.save({
+          id: '',
+          name: '',
+          address: '',
+          cuisines: [],
+          whens: []
+        })
+    ],
+    [
+      'activity',
+      () =>
+        me.activity.save({ id: '', name: '\t', address: '', expenseId: null })
+    ],
+    [
+      'vinyl name',
+      () => me.vinyl.save({ id: '', name: ' ', artist: 'Joni Mitchell' })
+    ],
+    [
+      'vinyl artist',
+      () => me.vinyl.save({ id: '', name: 'Hejira', artist: '  ' })
+    ]
+  ]
+  const outcomes: Record<string, string> = {}
+  for (const [name, attempt] of attempts)
+    outcomes[name] = await attempt().then(
+      () => 'saved',
+      (error: { code?: string }) => error.code ?? 'unknown error'
+    )
+  expect(outcomes).toEqual(
+    Object.fromEntries(attempts.map(([name]) => [name, 'BAD_REQUEST']))
+  )
+  const [blank] = await sql`
+    SELECT (SELECT count(*) FROM beer WHERE trim(name) = '')
+      + (SELECT count(*) FROM coffee WHERE trim(name) = '')
+      + (SELECT count(*) FROM restaurant WHERE trim(name) = '')
+      + (SELECT count(*) FROM activity WHERE trim(name) = '')
+      + (SELECT count(*) FROM vinyl WHERE trim(name) = '' OR trim(artist) = '') AS count`
+  expect(Number(blank.count)).toBe(0)
+})
+
 test('saving a beer replaces its breweries and types with the selection', async () => {
   const me = caller(kyle)
   await me.beer.save({

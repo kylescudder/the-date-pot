@@ -63,9 +63,10 @@ the one-off cutover from the old host.
 Run `bun install --frozen-lockfile`, install Chromium with
 `bunx --no-install playwright install chromium`, then run `bun run test:e2e`.
 Homebrew PostgreSQL tools (`brew install postgresql@18`) must be on PATH.
-The harness creates a temporary local cluster, migrates it, seeds a verified
-throwaway account with a random password, builds the app, and signs in through
-the real password form. It stops and removes the cluster on completion.
+The harness creates a temporary local cluster, migrates it, seeds verified
+throwaway accounts with random passwords (a member and a partner in the
+fixture pot, a stranger in another pot, and an outsider in none), builds the
+app, and signs in through the real password form. It stops and removes the cluster on completion.
 No production accounts or stored credentials are needed.
 
 Tests live permanently in `e2e/`. Reports are ignored artifacts.
@@ -75,7 +76,12 @@ fixtures modify that database. On every external-database run the harness
 recreates the `public` and `drizzle` schemas before migrating and seeding,
 so retries start from clean fixtures. All data in those schemas is deleted;
 never point it at valuable data.
-Passkeys, real email delivery and production are not exercised.
+Passkeys, real email delivery, Google Maps and production are not exercised.
+
+Specs import `test` and `expect` from `e2e/fixtures.ts` (lint enforces it).
+Each test sends its own `cf-connecting-ip`, the header the server takes the
+client address from, so sign-in rate limits apply per test as they do per
+visitor, rather than to one shared bucket for the whole suite.
 
 ## Test guards
 

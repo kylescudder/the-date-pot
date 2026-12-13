@@ -1,4 +1,5 @@
-import { expect, test, type TestInfo } from '@playwright/test'
+import { type TestInfo } from '@playwright/test'
+import { expect, test } from './fixtures'
 
 // Signed-out visitors start with no session, so these tests do not reuse the
 // shared storage state: revoking a session here would break other journeys.

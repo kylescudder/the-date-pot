@@ -1,4 +1,5 @@
-import { expect, test, type Page, type TestInfo } from '@playwright/test'
+import { type Page, type TestInfo } from '@playwright/test'
+import { expect, test } from './fixtures'
 
 const faith = '/beer/55555555-5555-4555-8555-555555555551'
 const strangerBeer = '/beer/99999999-9999-4999-8999-999999999991'

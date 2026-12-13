@@ -258,10 +258,14 @@ export default function AddCoffee(props: {
                       {rating.username}
                     </div>
                     <div className='contents w-1/2'>
-                      <IconCircleMinus
+                      <button
+                        type='button'
                         onClick={() => handleRemoveRecord(rating)}
+                        aria-label={`Remove ${rating.username}'s rating`}
                         className='text-destructive float-right'
-                      />
+                      >
+                        <IconCircleMinus />
+                      </button>
                     </div>
                     <div className='flex items-center pt-2 text-base'>
                       <span className='mr-2 inline-block w-32 rounded-full px-3 py-1 text-center text-sm font-black'>
