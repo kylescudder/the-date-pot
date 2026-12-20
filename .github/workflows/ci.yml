@@ -9,6 +9,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   check:
+    name: Check
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     services:
@@ -44,7 +45,7 @@ jobs:
         run: docker build --build-arg DATE_POT_REVISION="$GITHUB_SHA" -t the-date-pot:ci .
 
   e2e:
-    name: E2E tests
+    name: E2E
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
