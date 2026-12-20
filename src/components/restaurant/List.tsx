@@ -2,7 +2,6 @@
 
 import React from 'react'
 import AddRestaurant from './AddRestaurant'
-import Loading from '../shared/Loading'
 import List from '../shared/List'
 import { Cuisine, Restaurant, When } from '@/server/db/schema'
 import { Restaurants } from '@/lib/models/restaurants'
@@ -15,8 +14,6 @@ export default function RestaurantList(props: {
   whenList: When[]
   longLat: number[]
 }) {
-  const [loading, setLoading] = React.useState(false)
-
   const newRestaurant: Restaurants = {
     id: '',
     name: '',
@@ -43,9 +40,7 @@ export default function RestaurantList(props: {
     }
   ]
 
-  return loading ? (
-    <Loading />
-  ) : (
+  return (
     <List
       records={props.restaurants}
       potName='Restaurant'

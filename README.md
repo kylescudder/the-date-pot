@@ -57,3 +57,47 @@ the runtime role cannot read.
 
 See [deploy/README.md](deploy/README.md) for the host, the release pipeline and
 the one-off cutover from the old host.
+
+## Self-contained browser tests
+
+Run `bun install --frozen-lockfile`, install Chromium with
+`bunx --no-install playwright install chromium`, then run `bun run test:e2e`.
+Homebrew PostgreSQL tools (`brew install postgresql@18`) must be on PATH.
+The harness creates a temporary local cluster, migrates it, seeds verified
+throwaway accounts with random passwords (a member and a partner in the
+fixture pot, a stranger in another pot, and an outsider in none), builds the
+app, and signs in through the real password form. It stops and removes the cluster on completion.
+No production accounts or stored credentials are needed.
+
+Tests live permanently in `e2e/`. Reports are ignored artifacts.
+`E2E_SKIP_BUILD=1` reuses a current build. `E2E_DATABASE_URL` may name a
+disposable local database with the prefix in `e2e/run.ts`; migrations and
+fixtures modify that database. On every external-database run the harness
+recreates the `public` and `drizzle` schemas before migrating and seeding,
+so retries start from clean fixtures. All data in those schemas is deleted;
+never point it at valuable data.
+Passkeys, real email delivery, Google Maps and production are not exercised.
+
+Specs import `test` and `expect` from `e2e/fixtures.ts` (lint enforces it).
+Each test sends its own `cf-connecting-ip`, the header the server takes the
+client address from, so sign-in rate limits apply per test as they do per
+visitor, rather than to one shared bucket for the whole suite.
+
+## Test guards
+
+A test run that passes with tests missing still fails:
+
+- After a full `bun run test:e2e`, `e2e/verify-results.ts` fails the run if
+  any test failed, was skipped or passed only on retry, or if fewer than
+  `MINIMUM_TESTS` ran. Runs with Playwright arguments (a file, `-g`) select
+  part of the suite and skip this check.
+- `bun run test` writes JUnit reports to `state/test/`, and
+  `tests/verify-unit-results.ts` applies the same rules to each suite, including
+  a test file that runs no tests.
+- `deploy/run_hook_tests.py` (Python hook tests) and
+  `deploy/receiver/run-tests.sh` (Node receiver tests) fail on skipped, todo or
+  missing tests as well as failures.
+- Playwright refuses `test.only` in CI, and `bun run lint` rejects `.only`,
+  `.skip`, `.todo` and `.fixme` in test files.
+
+Raise the minimum counts when you add tests.

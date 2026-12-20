@@ -18,6 +18,7 @@ import { BeerType, Brewery, User } from '@/server/db/schema'
 import { BeerRatings } from '@/lib/models/beerRatings'
 import { Beers } from '@/lib/models/beers'
 import { useForm, type FieldValues } from 'react-hook-form'
+import { requiredText } from '@/lib/form-rules'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
@@ -63,8 +64,8 @@ export default function AddBeer(props: {
       label: beerType.beerType
     })
   )
-  const [breweries, setBreweries] = useState<option[]>(breweryOptions)
-  const [beerTypes, setBeerTypes] = useState<option[]>(beerTypeOptions)
+  const [breweries] = useState<option[]>(breweryOptions)
+  const [beerTypes] = useState<option[]>(beerTypeOptions)
 
   interface formBeer {
     id: string
@@ -107,9 +108,20 @@ export default function AddBeer(props: {
 
   const handleRemoveRecord = async (rating: BeerRatings) => {
     if (rating !== null) {
-      const updatedArray = beerRatings.filter((item) => item !== rating)
-      setBeerRatings(updatedArray)
-      if (rating.id !== '') await deleteBeerRating(rating)
+      if (
+        rating.id !== '' &&
+        !(await deleteBeerRating(rating).then(
+          () => true,
+          () => false
+        ))
+      )
+        return
+      // Filter the latest list: another removal may have finished meanwhile.
+      setBeerRatings((current) =>
+        current.filter((item) =>
+          rating.id === '' ? item !== rating : item.id !== rating.id
+        )
+      )
       deleteToast(`${rating!.username}'s rating`)
       setChangesMade(true)
     }
@@ -136,9 +148,11 @@ export default function AddBeer(props: {
         .map((beerType) => beerType.value)
     }
 
-    const beer = await updateBeer(payload)
+    const beer = await updateBeer(payload).catch(() => undefined)
 
-    await Promise.all(
+    if (!beer) return
+
+    const ratingsSaved = await Promise.all(
       beerRatings.map(async (rating: BeerRatings) => {
         const updatedRating = {
           ...rating,
@@ -147,8 +161,14 @@ export default function AddBeer(props: {
 
         await updateBeerRating(updatedRating)
       })
+    ).then(
+      () => true,
+      () => false
     )
+    // A new beer is saved even if a rating was not: open it rather than
+    // leave a form whose retry would add it twice.
     if (pathname.includes('/beer/')) {
+      if (!ratingsSaved) return
       successToast(beer.name)
       setChangesMade(true)
     } else {
@@ -163,7 +183,7 @@ export default function AddBeer(props: {
   }
 
   const handleArchive = async () => {
-    await archiveBeer(props.beer.id)
+    if (!(await archiveBeer(props.beer.id).catch(() => undefined))) return
     archiveToast(props.beer.name)
     setTimeout(() => {
       const url = `${window.location.protocol}//${window.location.host}`
@@ -220,6 +240,7 @@ export default function AddBeer(props: {
           <FormField
             control={form.control}
             name='name'
+            rules={requiredText('Name')}
             render={({ field }: { field: FieldValues }) => (
               <FormItem>
                 <FormLabel htmlFor='name'>Name</FormLabel>
@@ -233,6 +254,7 @@ export default function AddBeer(props: {
                     />
                   </div>
                 </FormControl>
+                <FormMessage />
               </FormItem>
             )}
           />
@@ -357,10 +379,14 @@ export default function AddBeer(props: {
                       {rating.username}
                     </div>
                     <div className='contents w-1/2'>
-                      <IconCircleMinus
+                      <button
+                        type='button'
                         onClick={() => handleRemoveRecord(rating)}
+                        aria-label={`Remove ${rating.username}'s rating`}
                         className='text-destructive float-right'
-                      />
+                      >
+                        <IconCircleMinus />
+                      </button>
                     </div>
                     <div className='flex items-center pt-2 text-base'>
                       <span className='mr-2 inline-block w-32 rounded-full bg-gray-200 px-3 py-1 text-center text-sm font-black text-gray-700'>

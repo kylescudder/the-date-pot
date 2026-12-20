@@ -1,11 +1,11 @@
 'use client'
 
 import { updateCoffeeRating } from '@/lib/api'
-import { option } from '@/lib/models/select-options'
+import { option, selectedValue } from '@/lib/models/select-options'
 import { Coffee, User } from '@/server/db/schema'
 import { CoffeeRatings } from '@/lib/models/coffeeRatings'
 import { Button } from '@/components/ui/button'
-import { Controller, FieldValues, useForm } from 'react-hook-form'
+import { Controller, useForm } from 'react-hook-form'
 import {
   Form,
   FormControl,
@@ -53,21 +53,21 @@ export default function AddCoffeeRating(props: {
     e.stopPropagation()
 
     const values = form.getValues()
+    const userId = selectedValue(values.userId)
 
-    const filteredUsers = props.users.filter(
-      (user) => user.id === values.userId[0]
-    )
+    const filteredUsers = props.users.filter((user) => user.id === userId)
     const username = filteredUsers.length > 0 ? filteredUsers[0]!.name : ''
     const payload: CoffeeRatings = {
       id: values.id,
       coffeeId: props.coffee.id,
       experience: values.experience,
       taste: values.taste,
-      userId: values.userId,
+      userId,
       username: username
     }
     if (payload.coffeeId !== '') {
-      const rating = await updateCoffeeRating(payload)
+      const rating = await updateCoffeeRating(payload).catch(() => undefined)
+      if (!rating) return
       const ratingWithUsername: CoffeeRatings = {
         ...rating,
         username: username
@@ -120,7 +120,7 @@ export default function AddCoffeeRating(props: {
         <FormField
           control={form.control}
           name='taste'
-          render={({ field }) => (
+          render={() => (
             <FormItem>
               <FormLabel>Taste</FormLabel>
               <FormControl>
@@ -146,7 +146,7 @@ export default function AddCoffeeRating(props: {
         <FormField
           control={form.control}
           name='experience'
-          render={({ field }) => (
+          render={() => (
             <FormItem>
               <FormLabel>Experience</FormLabel>
               <FormControl>

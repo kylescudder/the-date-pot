@@ -9,6 +9,7 @@ import BackButton from '../shared/BackButton'
 import { option } from '@/lib/models/select-options'
 import { Films } from '@/lib/models/films'
 import { Director, Genre, Platform } from '@/server/db/schema'
+import { requiredText } from '@/lib/form-rules'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { FieldValues, useForm } from 'react-hook-form'
@@ -43,7 +44,6 @@ export default function AddFilm(props: {
   const router = useRouter()
   const pathname = usePathname()
   const [changesMade, setChangesMade] = useState<boolean>(false)
-  const [open, setOpen] = useState<boolean>(false)
 
   const directorOptions: option[] = props.directorList.map(
     (director: Director) => ({
@@ -51,21 +51,19 @@ export default function AddFilm(props: {
       label: director.directorName
     })
   )
-  const [directors, setDirectors] = useState<option[]>(directorOptions)
+  const [directors] = useState<option[]>(directorOptions)
   const genreOptions: option[] = props.genreList.map((genre: Genre) => ({
     value: genre.id,
     label: genre.genreText
   }))
-  const [genres, setGenres] = useState<option[]>(genreOptions)
+  const [genres] = useState<option[]>(genreOptions)
   const platformOptions: option[] = props.platformList.map(
     (platform: Platform) => ({
       value: platform.id,
       label: platform.platformName
     })
   )
-  const [platforms, setPlatforms] = useState<option[]>(platformOptions)
-
-  const filmNote: string = ''
+  const [platforms] = useState<option[]>(platformOptions)
 
   interface formFilm {
     id: string
@@ -111,7 +109,9 @@ export default function AddFilm(props: {
       platforms: values.platforms
     }
 
-    const film = await updateFilm(payload)
+    const film = await updateFilm(payload).catch(() => undefined)
+
+    if (!film) return
     if (pathname.includes('/film/')) {
       successToast(film.name)
       setChangesMade(true)
@@ -121,16 +121,12 @@ export default function AddFilm(props: {
   }
 
   const handleArchive = async () => {
-    await archiveFilm(props.film.id)
+    if (!(await archiveFilm(props.film.id).catch(() => undefined))) return
     archiveToast(props.film.name)
     setTimeout(() => {
       const url = `${window.location.protocol}//${window.location.host}`
       window.location.href = `${url}/films`
     }, 1000)
-  }
-
-  const pullData = (data: boolean) => {
-    setOpen(data)
   }
 
   return (
@@ -160,6 +156,7 @@ export default function AddFilm(props: {
           <FormField
             control={form.control}
             name='name'
+            rules={requiredText('Name')}
             render={({ field }: { field: FieldValues }) => (
               <FormItem>
                 <FormLabel htmlFor='name'>Name</FormLabel>
@@ -173,6 +170,7 @@ export default function AddFilm(props: {
                     />
                   </div>
                 </FormControl>
+                <FormMessage />
               </FormItem>
             )}
           />
@@ -209,7 +207,7 @@ export default function AddFilm(props: {
                       disabled={(date) =>
                         date > new Date() || date < new Date('1900-01-01')
                       }
-                      initialFocus
+                      autoFocus
                     />
                   </PopoverContent>
                 </Popover>

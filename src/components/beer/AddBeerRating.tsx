@@ -1,11 +1,11 @@
-'usea   client'
+'use client'
 
-import { option } from '@/lib/models/select-options'
+import { option, selectedValue } from '@/lib/models/select-options'
 import { Beer, User } from '@/server/db/schema'
 import { BeerRatings } from '@/lib/models/beerRatings'
 import { updateBeerRating } from '@/lib/api'
 import { Button } from '@/components/ui/button'
-import { Controller, useForm, type FieldValues } from 'react-hook-form'
+import { Controller, useForm } from 'react-hook-form'
 import {
   Form,
   FormControl,
@@ -51,10 +51,9 @@ export default function AddBeerRating(props: {
     e.stopPropagation()
 
     const values = form.getValues()
+    const userId = selectedValue(values.userId)
 
-    const filteredUsers = props.users.filter(
-      (user) => user.id === values.userId[0]
-    )
+    const filteredUsers = props.users.filter((user) => user.id === userId)
     const username = filteredUsers.length > 0 ? filteredUsers[0]!.name : ''
 
     const payload: BeerRatings = {
@@ -62,12 +61,13 @@ export default function AddBeerRating(props: {
       beerId: props.beer.id,
       wankyness: values.wankyness,
       taste: values.taste,
-      userId: values.userId,
+      userId,
       username: username
     }
 
     if (payload.beerId !== '') {
-      const rating = await updateBeerRating(payload)
+      const rating = await updateBeerRating(payload).catch(() => undefined)
+      if (!rating) return
       const ratingWithUsername: BeerRatings = {
         ...rating,
         username: username
@@ -120,7 +120,7 @@ export default function AddBeerRating(props: {
         <FormField
           control={form.control}
           name='taste'
-          render={({ field }) => (
+          render={() => (
             <FormItem>
               <FormLabel>Taste</FormLabel>
               <FormControl>
@@ -146,7 +146,7 @@ export default function AddBeerRating(props: {
         <FormField
           control={form.control}
           name='wankyness'
-          render={({ field }) => (
+          render={() => (
             <FormItem>
               <FormLabel>Wankyness</FormLabel>
               <FormControl>

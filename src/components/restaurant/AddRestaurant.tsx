@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react'
 import { usePathname, useRouter } from '@/lib/navigation'
 import {
   archiveRestaurant,
-  deleteRestaurantNote,
+  saveRestaurantNotes,
   updateRestaurant
 } from '@/lib/api'
 import { archiveToast, deleteToast, successToast } from '@/lib/toast'
@@ -18,9 +18,17 @@ import AddRestaurantNote from './AddRestaurantNote'
 import ReloadMapPlaceholder from '../shared/ReloadMapPlaceholder'
 import { Cuisine, When } from '@/server/db/schema'
 import { Restaurants } from '@/lib/models/restaurants'
+import { requiredText } from '@/lib/form-rules'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Form, FormControl, FormField, FormItem, FormLabel } from '../ui/form'
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage
+} from '../ui/form'
 import { FieldValues, useForm } from 'react-hook-form'
 import {
   MultiSelector,
@@ -58,12 +66,12 @@ export default function AddRestaurant(props: {
       label: cuisine.cuisine
     })
   )
-  const [cuisines, setCuisines] = useState<option[]>(cuisineOptions)
+  const [cuisines] = useState<option[]>(cuisineOptions)
   const whenOptions: option[] = props.whenList.map((when: When) => ({
     value: when.id,
     label: when.when
   }))
-  const [whens, setWhens] = useState<option[]>(whenOptions)
+  const [whens] = useState<option[]>(whenOptions)
 
   const restaurantNote: string = ''
 
@@ -100,11 +108,12 @@ export default function AddRestaurant(props: {
       address: values.address,
       cuisines: values.cuisines,
       whens: values.whens,
-      notes: values.notes
+      notes
     }
 
-    const restaurant = await updateRestaurant(payload)
-    notes.forEach((element) => {})
+    const restaurant = await updateRestaurant(payload).catch(() => undefined)
+
+    if (!restaurant) return
     if (pathname.includes('/restaurant/')) {
       successToast(restaurant.name)
       setChangesMade(true)
@@ -118,7 +127,8 @@ export default function AddRestaurant(props: {
   }
 
   const handleArchive = async () => {
-    await archiveRestaurant(props.restaurant.id)
+    if (!(await archiveRestaurant(props.restaurant.id).catch(() => undefined)))
+      return
     archiveToast(props.restaurant.name)
     setTimeout(() => {
       const url = `${window.location.protocol}//${window.location.host}`
@@ -126,16 +136,25 @@ export default function AddRestaurant(props: {
     }, 1000)
   }
 
-  const pullNote = async (note: string) => {
-    const updatedNotes = notes.filter((item) => item !== note)
-    setNotes(updatedNotes)
-    await deleteRestaurantNote(note, props.restaurant.id)
+  // A saved restaurant's notes change at once, like its ratings; a new one's
+  // are sent when it is first saved. On failure nothing changes on screen.
+  const persistNotes = async (next: string[]) =>
+    props.restaurant.id === '' ||
+    !!(await saveRestaurantNotes(props.restaurant.id, next).catch(
+      () => undefined
+    ))
+
+  const pullNote = async (index: number) => {
+    const next = notes.filter((_, i) => i !== index)
+    if (!(await persistNotes(next))) return
+    setNotes(next)
     deleteToast('Note')
   }
 
   const pullAddNote = async (note: string) => {
-    const newNoteList = [...notes, note]
-    setNotes(newNoteList)
+    const next = [...notes, note]
+    if (!(await persistNotes(next))) return
+    setNotes(next)
     setOpen(false)
   }
 
@@ -166,6 +185,7 @@ export default function AddRestaurant(props: {
           <FormField
             control={form.control}
             name='name'
+            rules={requiredText('Name')}
             render={({ field }: { field: FieldValues }) => (
               <FormItem>
                 <FormLabel htmlFor='name'>Name</FormLabel>
@@ -179,6 +199,7 @@ export default function AddRestaurant(props: {
                     />
                   </div>
                 </FormControl>
+                <FormMessage />
               </FormItem>
             )}
           />
@@ -294,9 +315,13 @@ export default function AddRestaurant(props: {
               onOpenChange={setOpen}
             />
           </div>
-          {notes.map((note: string) => {
-            return <NoteCard key={note} note={note} func={pullNote} />
-          })}
+          {notes.map((note: string, index: number) => (
+            <NoteCard
+              key={`${index}-${note}`}
+              note={note}
+              onRemove={() => pullNote(index)}
+            />
+          ))}
           <Button type='submit'>
             {props.restaurant.id === '' ? 'Add' : 'Update'} Restaurant
           </Button>

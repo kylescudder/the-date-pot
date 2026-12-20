@@ -4,12 +4,13 @@ import React, { useEffect, useState } from 'react'
 import { usePathname, useRouter } from '@/lib/navigation'
 import { archiveActivity, updateActivity } from '@/lib/api'
 import { archiveToast, successToast } from '@/lib/toast'
-import { IconTrash, IconCaretUpDown, IconCheck } from '@tabler/icons-react'
+import { IconTrash } from '@tabler/icons-react'
 import BackButton from '../shared/BackButton'
 import Map from '../shared/Map'
 import ReloadMapPlaceholder from '../shared/ReloadMapPlaceholder'
 import { Activity, Expense } from '@/server/db/schema'
-import { option } from '@/lib/models/select-options'
+import { option, selectedValue } from '@/lib/models/select-options'
+import { requiredText } from '@/lib/form-rules'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useForm, type FieldValues } from 'react-hook-form'
@@ -26,7 +27,8 @@ import {
   FormControl,
   FormField,
   FormItem,
-  FormLabel
+  FormLabel,
+  FormMessage
 } from '@/components/ui/form'
 
 export default function AddActivity(props: {
@@ -73,10 +75,12 @@ export default function AddActivity(props: {
       ...props.activity,
       name: values.name,
       address: values.address,
-      expenseId: values.expenseId
+      expenseId: selectedValue(values.expenseId)
     }
 
-    const activity = await updateActivity(payload)
+    const activity = await updateActivity(payload).catch(() => undefined)
+
+    if (!activity) return
     if (pathname.includes('/activity/')) {
       successToast(activity.name)
       setChangesMade(true)
@@ -90,7 +94,8 @@ export default function AddActivity(props: {
   }
 
   const handleArchive = async () => {
-    await archiveActivity(props.activity.id)
+    if (!(await archiveActivity(props.activity.id).catch(() => undefined)))
+      return
     archiveToast(props.activity.name)
     setTimeout(() => {
       const url = `${window.location.protocol}//${window.location.host}`
@@ -125,6 +130,7 @@ export default function AddActivity(props: {
           <FormField
             control={form.control}
             name='name'
+            rules={requiredText('Name')}
             render={({ field }: { field: FieldValues }) => (
               <FormItem>
                 <FormLabel htmlFor='name'>Name</FormLabel>
@@ -138,6 +144,7 @@ export default function AddActivity(props: {
                     />
                   </div>
                 </FormControl>
+                <FormMessage />
               </FormItem>
             )}
           />

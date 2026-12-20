@@ -2,7 +2,6 @@
 
 import React from 'react'
 import AddCoffee from './AddCoffee'
-import Loading from '../shared/Loading'
 import List from '../shared/List'
 import { Coffee, User } from '@/server/db/schema'
 import { CoffeeRatings } from '@/lib/models/coffeeRatings'
@@ -15,8 +14,6 @@ export default function CoffeeList(props: {
   users: User[]
   longLat: number[]
 }) {
-  const [loading, setLoading] = React.useState(false)
-
   const ratings: CoffeeRatings[] = []
 
   const newCoffee = {
@@ -97,9 +94,7 @@ export default function CoffeeList(props: {
     }
   ]
 
-  return loading ? (
-    <Loading />
-  ) : (
+  return (
     <List
       records={props.coffees}
       potName='Coffee'
